@@ -109,7 +109,10 @@ window.iniciarFeed = function (P) {
     const vis = L.slice(0, ST.lim);
     const grupos = []; vis.forEach(x => { const d = dia(x.e.quando); const g = grupos[grupos.length - 1]; if (g && g.d === d) g.L.push(x); else grupos.push({ d, L: [x] }); });
     const novos = visto ? L.filter(x => Date.parse(x.e.quando) > Date.parse(visto) && x.e.quem_nome !== CTX.nome).length : 0;
-    el.innerHTML = `<div class="card fdtopo"><div class="fish"><h3>Feed de movimentações</h3><div class="acoes">${novos ? '<button class="btn" id="fdVisto">Marcar tudo como visto</button>' : ""}<button class="btn" id="fdAtu">Atualizar</button></div></div>
+    // 2.15: aviso à empresa de O.S. marcadas em atendimento com a previsão vencida
+    const venc = EMPRESA ? P.todos().filter(o => UI.prevVencida(o, CTX.ref)) : [];
+    const avisoPrev = venc.length ? `<div class="faixa warn fdprev"><b>${nf(venc.length)} O.S. marcada(s) em atendimento com a previsão vencida</b> (${venc.slice(0, 6).map(o => esc(o.os)).join(", ")}${venc.length > 6 ? "…" : ""}). Registre o atendimento ou atualize a previsão; a GMAP acompanha esses casos. <button class="btn" id="fdPrev">Ver na Fila</button></div>` : "";
+    el.innerHTML = avisoPrev + `<div class="card fdtopo"><div class="fish"><h3>Feed de movimentações</h3><div class="acoes">${novos ? '<button class="btn" id="fdVisto">Marcar tudo como visto</button>' : ""}<button class="btn" id="fdAtu">Atualizar</button></div></div>
       <div class="d">Tudo o que aconteceu com as O.S.${EMPRESA ? " da empresa" : ""}, das movimentações mais recentes para as mais antigas. Clique numa movimentação para abrir a O.S.${GESTAO ? " Movimentações internas (conferência, pagamento por empenho) aparecem marcadas e não são vistas pelas empresas." : ""}</div>
       <div class="fdf"><label>Período<select id="fdPer">${PER.map(([v, t]) => `<option value="${v}" ${ST.per === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <label>Tipo<select id="fdCat"><option value="">Todos os tipos</option>${CAT.map(c => `<option value="${c.k}" ${ST.cat === c.k ? "selected" : ""}>${c.n}</option>`).join("")}</select></label>
@@ -135,6 +138,7 @@ window.iniciarFeed = function (P) {
     if ($("fdEmp")) $("fdEmp").onchange = e => { ST.emp = e.target.value; re(); };
     let t; $("fdQ").oninput = e => { clearTimeout(t); t = setTimeout(() => { ST.q = e.target.value; ST.lim = 60; render().then(() => { const i = $("fdQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }); }, 250); };
     $("fdAtu").onclick = async () => { await P.recarregar(); render(true); };
+    if ($("fdPrev")) $("fdPrev").onclick = () => P.irPrevVencidas();
     if ($("fdVisto")) $("fdVisto").onclick = () => { gravar(new Date().toISOString()); P.contarFeed(); render(); };
     if ($("fdMais")) $("fdMais").onclick = () => { ST.lim += 60; render(); };
     const ordem = [...new Set(vis.map(x => String(x.o.id)))];

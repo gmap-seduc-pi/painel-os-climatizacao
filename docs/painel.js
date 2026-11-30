@@ -82,6 +82,7 @@ const FD = [
   {k:"status",n:"Status",opts:()=>["Emitida","Stand by","Atendida","Cancelada"].map(s=>[s,UI.rotStatus(s)])},
   {k:"prio",n:"Prioridade",opts:()=>PRIOS.map(p=>[p,p])},
   {k:"serv",n:"Tipo de serviço",opts:()=>SERV.map(s=>[s,SERVN[s]])},
+  {k:"atend",n:"Em atendimento",opts:()=>[["sim","Marcadas em atendimento"],["vencida","Previsão vencida"],["nao","Em aberto, sem marcação"]]},
 ];
 // no celular, rótulos longos dos gráficos viram duas ou três linhas em vez de serem cortados
 function quebrarRotulo(t){ t=String(t||""); if(innerWidth>700||t.length<=16) return t; const L=[]; let l="";
@@ -118,6 +119,9 @@ function filtered(){
   return base().filter(o=>{
     for(const k of ["emp","gre","mun","status","prio"]) if(FV[k] && o[k]!==FV[k]) return false;
     if(FV.serv && !o.serv.includes(FV.serv)) return false;
+    if(FV.atend==="sim" && !UI.emAtend(o)) return false;
+    if(FV.atend==="vencida" && !UI.prevVencida(o,REF)) return false;
+    if(FV.atend==="nao" && (o.status!=="Emitida" || UI.emAtend(o))) return false;
     if(FV.escola && (o.inep||o.escola)!==FV.escola) return false;
     if(FV.de && (!o.criada || o.criada<FV.de)) return false;
     if(FV.ate && (!o.criada || o.criada>FV.ate)) return false;
@@ -242,6 +246,8 @@ const CHECKS = [
   {id:"dup",c:"y",t:"Possível duplicidade em aberto",x:"Pares de O.S. em aberto na mesma escola com o mesmo tipo de serviço. Clique no par para comparar",pares:true},
   {id:"just",c:"r",t:"Vencida sem justificativa",x:"Em aberto, vencida, sem justificativa da empresa nem problema registrado",
    f:o=>o.sp==="Vencida"&&!o.just&&!o.standby_motivo?`Vencida há ${o.atraso} dias sem justificativa`:null},
+  {id:"prevv",c:"r",t:"Previsão de atendimento vencida",x:"Marcadas pela empresa como em atendimento, mas a previsão já passou e a O.S. continua em aberto",
+   f:o=>UI.prevVencida(o,REF)?{ev:`Previsão ${fmt(o.em_atend_previsao)}, informada por ${o.em_atend_nome||"a empresa"} (${days(dd(o.em_atend_previsao),ref)} dia(s) atrás)`,sig:o.em_atend_previsao}:null},
   {id:"semat",c:"y",t:"Atendida sem data de atendimento",x:"Status Atendida, mas a data não foi preenchida",
    f:o=>o.status==="Atendida"&&!o.atend?"Data do atendimento em branco":null},
   {id:"inc",c:"y",t:"Cadastro incompleto",x:"Falta data de criação, prazo, prioridade, município ou INEP (canceladas não entram)",
@@ -436,7 +442,7 @@ function renderFila(){
     const pz = o.sp==="Vencida" ? `<span class="badge b-bad">Vencida há ${nf(o.atraso)} d</span>` : o.sp==="A vencer" ? `<span class="badge b-warn">Vence em ${nf(-o.atraso)} d</span>` : `<span class="badge ${SPB[o.sp]}">${o.sp}</span>`;
     return `<tr class="r${sel.has(id(o))?" marc":""}${recente(o,30)?" rec":""}" data-os="${esc(id(o))}"><td class="c-ck"><input type="checkbox" class="ck" aria-label="Selecionar O.S. ${esc(o.os)}" ${sel.has(id(o))?"checked":""}></td><td class="c-num"><b>${esc(o.os)}</b></td><td class="c-emp">${EMPN[o.emp]||esc(o.emp)}</td>
     <td class="c-esc"><div class="esc">${esc(tc(o.escola))}</div><div class="mun">${esc(tc(o.mun||"Município não informado"))}</div></td>
-    <td class="c-prio"><span class="badge ${PRB[o.prio]||"b-gray"}">${esc(o.prio||"n/d")}</span></td><td class="c-cri">${fmt(o.criada)}</td><td class="c-prz">${fmt(o.prazo)}</td><td class="c-sp">${pz}</td><td class="c-st"><span class="badge ${STB[o.status]}">${esc(UI.rotStatus(o.status))}</span>${o.revisao?`<div><span class="badge b-rev">Em revisão</span></div>`:""}${recente(o,7*1440)?`<div class="movt" title="${esc(ACAO_TXT(o.movimentacao)+(o.movimentada_por?" por "+o.movimentada_por:""))}">${recente(o,30)?'<span class="badge b-novo">Novo</span> ':""}${esc(quando(o.movimentada_em))}</div>`:""}</td></tr>`}).join("")
+    <td class="c-prio"><span class="badge ${PRB[o.prio]||"b-gray"}">${esc(o.prio||"n/d")}</span></td><td class="c-cri">${fmt(o.criada)}</td><td class="c-prz">${fmt(o.prazo)}</td><td class="c-sp">${pz}</td><td class="c-st"><span class="badge ${STB[o.status]}">${esc(UI.rotStatus(o.status))}</span>${o.revisao?`<div><span class="badge b-rev">Em revisão</span></div>`:""}${UI.emAtend(o)?`<div>${UI.seloAtend(o,REF)}</div>`:""}${recente(o,7*1440)?`<div class="movt" title="${esc(ACAO_TXT(o.movimentacao)+(o.movimentada_por?" por "+o.movimentada_por:""))}">${recente(o,30)?'<span class="badge b-novo">Novo</span> ':""}${esc(quando(o.movimentada_em))}</div>`:""}</td></tr>`}).join("")
     : `<tr><td colspan="9" class="empty">Nenhuma O.S. encontrada.</td></tr>`;
   $("tb").tBodies[0].querySelectorAll("tr.r").forEach(tr=>{
     const ck=tr.querySelector(".ck");
@@ -460,7 +466,7 @@ ligarOrdem();
 // ---------- detalhe ----------
 const find = k => ALL.find(o=>String(o.id)===String(k)) || SOLIC.find(o=>String(o.id)===String(k));
 const ORIG={redmine:"Redmine",sei:"Processo SEI",gerencia:"Determinação da gerência"};
-function osRows(o){return [["Empresa",EMPN[o.emp]||o.emp],["Status",UI.rotStatus(o.status)],["Prioridade",o.prio||"n/d"],["Emitida em",fmt(o.criada)],["Prazo",fmt(o.prazo)],["Atendida em",fmt(o.atend)||"n/d"],
+function osRows(o){return [["Empresa",EMPN[o.emp]||o.emp],["Status",UI.rotStatus(o.status)],["Prioridade",o.prio||"n/d"],["Emitida em",fmt(o.criada)],["Prazo",fmt(o.prazo)],...(UI.emAtend(o)?[["Em atendimento",`Previsão ${fmt(o.em_atend_previsao)}${o.prazo&&o.em_atend_previsao>o.prazo?" (depois do prazo)":""} · marcada por ${o.em_atend_nome||"a empresa"} em ${fmt(String(o.em_atend_desde).slice(0,10))}`]]:[]),["Atendida em",fmt(o.atend)||"n/d"],
   ["Situação do prazo",PRE.includes(o.status)?"Ainda não emitida":o.sp],["Escola / entidade",o.escola],["INEP",o.inep],["GRE",o.gre],["Município",tc(o.mun||"")],["Zona",o.zona],["Endereço",o.end],
   ["Origem da demanda",o.origem?ORIG[o.origem]+(o.origem_num?" nº "+o.origem_num:""):""],["Processo SEI",o.sei],["Serviço",o.solicitado&&o.solicitado.length?UI.txtSol(o.solicitado):o.serv.map(s=>SERVN[s]||s).join(", ")],
   [o.solicitado&&o.solicitado.length?"Máquinas":"Qtd. de splits",o.splits??""],["Motivo da O.S.",(o.motivos||[]).join("; ")],["Ambientes",UI.txtAmb(o.ambientes)],
@@ -478,7 +484,7 @@ function openDet(k,lista){const o=find(k); if(!o) return; DET_ATUAL=String(o.id)
   if(lista) NAV=lista.map(String); else if(!NAV||!NAV.includes(String(o.id))) NAV=null;
   const pos=NAV?NAV.indexOf(String(o.id)):-1, nav=NAV&&NAV.length>1&&pos>=0;
   $("det").innerHTML=`<div class="dhead"><div><div class="mun">Ordem de serviço</div><h2>${esc(o.os)}</h2>
-   <span class="badge ${STB[o.status]}">${esc(UI.rotStatus(o.status))}</span> ${PRE.includes(o.status)?"":`<span class="badge ${SPB[o.sp]}">${esc(o.sp)}</span>`}</div>
+   <span class="badge ${STB[o.status]}">${esc(UI.rotStatus(o.status))}</span> ${PRE.includes(o.status)?"":`<span class="badge ${SPB[o.sp]}">${esc(o.sp)}</span>`} ${UI.seloAtend(o,REF)}</div>
    <div class="dnav">${nav?`<button class="ib" id="dAnt" ${pos>0?"":"disabled"} data-tip="O.S. anterior (seta ←)" aria-label="O.S. anterior">${UI.icone("anterior")}</button>
      <span class="dpos" aria-live="polite">${nf(pos+1)} de ${nf(NAV.length)}</span>
      <button class="ib" id="dProx" ${pos<NAV.length-1?"":"disabled"} data-tip="Próxima O.S. (seta →)" aria-label="Próxima O.S.">${UI.icone("proxima")}</button>`:""}
@@ -639,7 +645,7 @@ const MED = window.iniciarMedicao({CTX, $, esc, fmt, tc, nf, EMPN, todos:()=>ALL
 function contarMed(){ const t=document.querySelector('.tab[data-v="med"]'), n=MED.contarAlertas(); t.innerHTML="Medição"+(n?`<span class="cnt">${n}</span>`:""); t.title=n?MED.resumoAlertas()+"\nAbra a Medição para ver o que fazer.":""; }
 contarMed();
 // Feed: movimentações das O.S., das mais recentes para as mais antigas (a aba vem antes da Visão geral, mas o login abre a Visão geral)
-const FEED = window.iniciarFeed({CTX, $, esc, tc, nf, EMPN, STB, todos:()=>ALL, view:()=>view, openDet:(k,l)=>openDet(k,l), recarregar:()=>recarregar(), contarFeed:()=>contarFeed(),
+const FEED = window.iniciarFeed({CTX, $, esc, tc, nf, EMPN, STB, irPrevVencidas:()=>{FV={atend:"vencida"};buildFilters();page=0;setView("fila")}, todos:()=>ALL, view:()=>view, openDet:(k,l)=>openDet(k,l), recarregar:()=>recarregar(), contarFeed:()=>contarFeed(),
   GESTAO: EQUIPE||CONSULTIVO, EMPRESA: perfil.startsWith("emp:") ? perfil.slice(4) : null});
 function contarFeed(){ const t=document.querySelector('.tab[data-v="feed"]'), n=FEED.contar(); t.innerHTML="Feed"+(n?`<span class="cnt" title="O.S. com movimentação nova desde a sua última visita ao Feed">${n>99?"99+":n}</span>`:""); }
 contarFeed();
