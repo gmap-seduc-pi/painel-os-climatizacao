@@ -43,7 +43,7 @@ window.iniciarEmissao = function (P) {
       if (c.tipo === "anexo") return UI.campoAnexo(c.id, lab, c.dica);
       if (c.tipo === "custom") return `<div class="fl" id="dc_${c.id}"${c.oculto ? " hidden" : ""}>${lab}${c.html}${dica}</div>`;
       if (c.tipo === "file") return `<label class="fl">${lab}<input type="file" id="dc_${c.id}" accept="${c.aceita || ""}">${dica}</label>`;
-      return `<label class="fl"${c.oculto ? " hidden" : ""}>${lab}<input type="${c.tipo || "text"}" id="dc_${c.id}" value="${esc(c.valor || "")}" ${c.maxData ? `max="${c.maxData}"` : ""} ${c.max ? `maxlength="${c.max}"` : ""}>${dica}</label>`;
+      return `<label class="fl"${c.oculto ? " hidden" : ""}>${lab}<input type="${c.tipo || "text"}" id="dc_${c.id}" value="${esc(c.valor || "")}" ${c.maxData ? `max="${c.maxData}"` : ""} ${c.minData ? `min="${c.minData}"` : ""} ${c.max ? `maxlength="${c.max}"` : ""}>${dica}</label>`;
     };
     d.innerHTML = `<div class="dlgp" role="dialog" aria-modal="true" aria-labelledby="dTit" id="dBox"><h2 id="dTit">${esc(titulo)}</h2>${texto ? `<div class="sub">${texto}</div>` : ""}
       ${(campos || []).map(campo).join("")}<div class="lerr" id="dErr"></div>
@@ -708,6 +708,8 @@ window.iniciarEmissao = function (P) {
     if (soPlanilha(o)) return h.join("");
     if (EMPRESA && o.emp === EMPRESA) {
       if (aberta && !o.revisao) h.push(b("atender", "Registrar atendimento", "pri"));
+      // 2.15: marcação "Em atendimento" (só a empresa; a O.S. continua Emitida)
+      if (s === "Emitida") h.push(UI.emAtend(o) ? b("ematend", "Alterar a previsão de atendimento") + b("sairatend", "Desmarcar em atendimento") : b("ematend", "Marcar em atendimento", "pri"));
       if (s === "Emitida" && !o.revisao) h.push(b("standby", "Informar problema"));
       if (s === "Stand by" && o.standby_por === "empresa") h.push(b("retomar", "Problema resolvido (retomar)"));
       if (s === "Atendida") { h.push(b("corrigir", "Corrigir atendimento")); if (o.atendido_por === CTX.uid) h.push(b("desfazer", "Desfazer atendimento", "no")); }
@@ -788,6 +790,22 @@ window.iniciarEmissao = function (P) {
       campos: [{ id: "just", rot: "Justificativa", tipo: "textarea", obrig: true, min: 10 }],
       enviar: async v => ok("Atendimento desfeito.")(await rpc("os_desfazer_atendimento", { p_id: o.id, p_just: v.just })) });
     if (a === "standby") return registrarProblema(o);
+    if (a === "ematend") { const marcada = UI.emAtend(o);
+      return dialogo({ titulo: `${marcada ? "Alterar a previsão" : "Marcar em atendimento"}: O.S. ${o.os}`, botao: marcada ? "Salvar a previsão" : "Marcar em atendimento",
+        texto: `A O.S. continua em aberto (emitida) e o prazo continua correndo${o.prazo ? ` (prazo: ${fmt(o.prazo)})` : ""}. Todos os perfis veem o selo "Em atendimento" e a previsão; se a previsão passar sem o atendimento, a GMAP é alertada.`,
+        campos: [{ id: "prev", rot: "Previsão de atendimento", tipo: "date", obrig: true, valor: marcada ? o.em_atend_previsao : "", minData: REF,
+          dica: "Data em que a empresa prevê atender a O.S." }],
+        enviar: async v => {
+          if (!v.prev) return "Informe a previsão de atendimento.";
+          if (v.prev < REF) return "A previsão não pode ser anterior a hoje.";
+          if (o.prazo && v.prev > o.prazo && !(await UI.confirmar({ titulo: "Previsão depois do prazo", botao: "Manter a previsão", voltar: "Voltar",
+            texto: `A previsão (${fmt(v.prev)}) passa do prazo da O.S. (${fmt(o.prazo)}). A O.S. vai ficar vencida até o atendimento, e a justificativa do atraso continua obrigatória ao registrar.` }))) return false;
+          return ok(marcada ? "Previsão de atendimento alterada." : "O.S. marcada em atendimento.")(await rpc("os_em_atendimento", { p_id: o.id, p_previsao: v.prev }));
+        } }); }
+    if (a === "sairatend") return dialogo({ titulo: `Desmarcar em atendimento: O.S. ${o.os}`, botao: "Desmarcar",
+      texto: `Previsão informada: ${fmt(o.em_atend_previsao)}. A O.S. continua em aberto.`,
+      campos: [{ id: "obs", rot: "Motivo (opcional)", tipo: "textarea", linhas: 2, max: 300 }],
+      enviar: async v => ok("Marcação retirada.")(await rpc("os_sair_atendimento", { p_id: o.id, p_obs: v.obs })) });
     if (a === "retomar") return dialogo({ titulo: `Problema resolvido: retomar a O.S. ${o.os}`, botao: "Problema resolvido",
       texto: `Problema informado: ${esc(o.standby_motivo || "")}.<br>A O.S. volta a ficar em aberto.${EMPRESA ? "" : " A empresa é avisada por e-mail."}`,
       campos: [{ id: "obs", rot: "Como foi resolvido (opcional)", tipo: "textarea", linhas: 2 }],
