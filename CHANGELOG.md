@@ -4,6 +4,19 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.15.0] - 2026-11-30
+
+Requer a migração `supabase/migrations/018_em_atendimento.sql` (depois da 017).
+
+### Adicionado
+- **Marcação "Em atendimento".** A empresa marca uma O.S. em aberto como em atendimento e informa a **previsão de atendimento** (obrigatória; não pode ser anterior a hoje). Se a previsão passar do prazo, o sistema pede confirmação e lembra que a justificativa do atraso continua obrigatória.
+  - **O status não muda:** a O.S. continua "Emitida"; prazo, indicadores, fiscalização e planilha seguem iguais.
+  - Só a empresa da O.S. marca, altera a previsão ou desmarca (com motivo opcional); tudo fica no histórico da O.S. e no Feed.
+  - A marcação sai sozinha quando a O.S. é atendida, cancelada ou recebe um problema.
+  - **Todos os perfis veem o selo** "Em atendimento · prev. dd/mm" na Fila e no detalhe; com a previsão vencida, o selo fica vermelho ("Previsão vencida").
+  - Fila: novo filtro "Em atendimento" (marcadas, previsão vencida, em aberto sem marcação).
+  - **Previsão vencida:** aviso no topo do Feed da empresa, com atalho para a Fila filtrada; cartão "Previsão de atendimento vencida" na Auditoria dos dados (gerência).
+
 ## [2.14.0] - 2026-11-27
 
 Requer a migração `supabase/migrations/017_grade_um_servico_por_maquina.sql` (depois da 016).
