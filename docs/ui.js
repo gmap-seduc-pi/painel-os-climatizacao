@@ -271,5 +271,7 @@
     el.querySelectorAll("input, select, textarea, button").forEach(c => { if (!c.closest(".ro-ok")) c.disabled = true; });
     el.querySelectorAll(".mbar button:not(.ro-ok), .mbar .sp, .so-admin").forEach(c => c.hidden = true);
   }
-  window.UI = { faixaLeitura, somenteLeitura, rotStatus, txtSol, txtAmb, nomeAmb, tabelaSol, ordFaixa, SERV_G, SERV_GN, aoEnviar, confirmar, escolher, alerta, icone, botaoIcone, esc, campoAnexo, ligarAnexo, valorAnexo, pdfDoAnexo, fotosParaPdf, zip };
+  // serviço da grade (emissão) -> tipo do item de serviço nos contratos
+  const TIPO_CT = { "MANUT. PREVENTIVA": "Manutenção preventiva", "MANUT. CORRETIVA": "Manutenção corretiva", "INSTALAÇÃO": "Instalação", "DESINSTALAÇÃO": "Desinstalação" };
+  window.UI = { TIPO_CT, faixaLeitura, somenteLeitura, rotStatus, txtSol, txtAmb, nomeAmb, tabelaSol, ordFaixa, SERV_G, SERV_GN, aoEnviar, confirmar, escolher, alerta, icone, botaoIcone, esc, campoAnexo, ligarAnexo, valorAnexo, pdfDoAnexo, fotosParaPdf, zip };
 })();

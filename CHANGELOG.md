@@ -4,6 +4,34 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.14.0] - 2026-11-27
+
+Requer a migração `supabase/migrations/017_grade_um_servico_por_maquina.sql` (depois da 016).
+
+### Alterado
+- **Emissão: no máximo um serviço de cada tipo por máquina.** O total de cada tipo de serviço na grade (preventiva, corretiva, instalação, desinstalação) não pode passar do total de máquinas dos ambientes. Ex.: 10 máquinas e 12 preventivas é recusado. Continua valendo que o total de serviços não pode ser menor que as máquinas. O formulário aponta o tipo que passou e não envia; o banco confere a mesma regra. O.S. já gravadas não mudam.
+
+### Adicionado
+- **Atendimento e itens do contrato:** o diálogo mostra o **pedido na emissão** (ambientes e grade de serviços por potência) como referência. Enquanto a empresa informa os itens, aparece se os serviços **conferem** com o pedido ou **o que difere** (ex.: "Manutenção preventiva 12.000 a 18.000 BTU: pedido 3, informado 2"). Ao registrar diferente do pedido, o sistema pede confirmação ("Voltar e corrigir" ou "Registrar assim mesmo"); não bloqueia. Vale também na correção do atendimento e em "Alterar itens".
+- **Detalhe da O.S.:** a diferença entre pedido e informado aparece junto aos itens do contrato.
+- **Fiscalização:** novo ponto de atenção "Diferente do pedido" (com filtro); a conferência de uma O.S. mostra o pedido e a diferença; na conferência em lote, avisa quantas têm diferença.
+- **Exportações:**
+  - Fiscalização: nova aba **"Pedido x informado"**, com uma linha por O.S., serviço e faixa (pedido, informado, diferença e situação: confere, abaixo ou acima do pedido).
+  - Relatório analítico: colunas "Ambientes e máquinas" e "Serviços solicitados por potência", e nova aba **"Serviços por potência"**, com uma linha por O.S., serviço e faixa, pronta para somar e filtrar.
+
+- **Peças acima do número de máquinas:** no atendimento (e na correção e em "Alterar itens"), se um tipo de peça somar mais unidades do que as máquinas da O.S. (ex.: 3 compressores para 2 máquinas), aparece o aviso ao vivo e a confirmação ao registrar; não bloqueia. Também aparece no detalhe da O.S. e como ponto de atenção "Peças acima das máquinas" na Fiscalização.
+- **Aba Faturamento.** Relatório das O.S. atendidas num período, para a empresa usar na solicitação de pagamento:
+  - período pela data do atendimento (com atalhos: mês anterior, mês atual, últimos 30 dias) e campo do processo SEI, que sai no cabeçalho;
+  - resumo executivo: O.S., valor total, serviços e peças; resumo por item (quantidade, valor unitário e total), por GRE e por município; pendências que podem atrasar o pagamento (itens não informados, falta do PDF assinado, valor não informado);
+  - analítico com uma linha por O.S.; cada O.S. pode ser **desmarcada** para ficar fora do resumo (a escolha e o processo SEI ficam guardados no navegador);
+  - exportação em Excel (resumo, O.S., itens por O.S. e desmarcadas) e versão para imprimir ou salvar em PDF;
+  - mostra os valores informados pela empresa, com a nota "sujeitos à conferência da fiscalização" (a conferência continua sem aparecer para a empresa);
+  - a empresa vê só as próprias O.S.; a equipe e o consultivo escolhem a empresa (no menu da engrenagem).
+
+### Observações
+- A comparação com o pedido considera só os itens de **serviço** e só as O.S. emitidas com a grade (a partir da 2.12). O aviso de peças vale para todas as O.S. com número de máquinas informado.
+- Demonstração: passa a apagar os dados guardados de versões anteriores; antes, o espaço do navegador enchia e as alterações se perdiam ao trocar de perfil.
+
 ## [2.13.0] - 2026-11-26
 
 Requer a migração `supabase/migrations/016_administradores.sql` (depois da 015) e, logo em seguida, marcar os administradores (manual, passo da 2.13).

@@ -252,7 +252,7 @@ window.iniciarEmissao = function (P) {
           <div class="mun" id="nPrazo"></div></div>
         <div class="fcol full" id="bAmb"><span class="flt">4. Ambientes e máquinas <i class="obr">obrigatório</i> <small class="mun">onde estão as máquinas e quantas há em cada ambiente. A identificação é opcional (ex.: sala 01, Bloco B).</small></span>
           <div id="nAmb" class="amb"></div><button type="button" class="btn" id="nAmbAdd">+ Adicionar ambiente</button></div>
-        <div class="fcol full" id="bServ"><span class="flt">5. Serviços solicitados por potência <i class="obr">obrigatório</i> <small class="mun">quantos serviços de cada tipo em cada faixa de BTU. Cada máquina informada nos ambientes precisa de ao menos um serviço. Uma máquina pode receber mais de um (ex.: desinstalar numa sala e instalar em outra), então a grade pode ter mais serviços que máquinas, nunca menos. Peças não entram: a empresa informa no atendimento.</small></span>
+        <div class="fcol full" id="bServ"><span class="flt">5. Serviços solicitados por potência <i class="obr">obrigatório</i> <small class="mun">quantos serviços de cada tipo em cada faixa de BTU. Cada máquina informada nos ambientes precisa de ao menos um serviço e recebe no máximo um de cada tipo. Uma máquina pode receber serviços de tipos diferentes (ex.: desinstalar numa sala e instalar em outra), então a grade pode ter mais serviços que máquinas, nunca menos; mas nenhum tipo pode passar do total de máquinas. Peças não entram: a empresa informa no atendimento.</small></span>
           <div id="nGrade" class="grade"></div><div class="mun gradet" id="nGradeT"></div>
           <input type="hidden" id="nSplits"><div class="mun" id="nSplitsN" hidden></div></div>
         <div class="fcol full" id="bMot"><span class="flt">6. Motivo da O.S. <i class="obr">obrigatório</i> <small class="mun">marque um ou mais</small></span>${htmlMotivos(m)}</div>
@@ -341,7 +341,7 @@ window.iniciarEmissao = function (P) {
     };
   }
   // ---------- grade de serviços solicitados (serviço x faixa de potência x quantidade de máquinas) ----------
-  const TIPO_CT = { "MANUT. PREVENTIVA": "Manutenção preventiva", "MANUT. CORRETIVA": "Manutenção corretiva", "INSTALAÇÃO": "Instalação", "DESINSTALAÇÃO": "Desinstalação" };
+  const TIPO_CT = UI.TIPO_CT;
   const FAIXAS_PADRAO = ["12.000 a 18.000", "22.000 a 30.000", "36.000 a 60.000"];
   // faixas e combinações previstas no contrato da empresa; sem contrato, as faixas comuns e todas as combinações
   function gradeDaEmpresa(emp) {
@@ -376,6 +376,9 @@ window.iniciarEmissao = function (P) {
   }
   const somaAmb = () => [...document.querySelectorAll("#nAmb .ambq")].reduce((t, i) => t + (Number.isInteger(+i.value) && +i.value > 0 ? +i.value : 0), 0);
   const somaServ = sol => (sol || []).reduce((t, x) => t + x.qtd, 0);
+  // 017: tipos de serviço cujo total passa do total de máquinas (cada máquina recebe no máximo um de cada tipo)
+  const tiposAcima = (sol, maq) => SERV.map(s => [s, (sol || []).filter(x => x.servico === s).reduce((t, x) => t + x.qtd, 0)]).filter(([, t]) => maq > 0 && t > maq);
+  const nomeServ = s => (SERVN[s] || s);
   function totaisGrade() {
     const d = dadosGrade(), G = F.gradeInfo || {};
     SERV.forEach(s => { const c = document.querySelector(`#nGrade [data-tt="${s}"]`); if (c) c.textContent = (d.solicitado || []).filter(x => x.servico === s).reduce((t, x) => t + x.qtd, 0) || ""; });
@@ -385,9 +388,11 @@ window.iniciarEmissao = function (P) {
     const L = [];
     if (F.gradeAntiga && !(d.solicitado || []).length) L.push(`${F.modo === "importar" ? "A planilha não tem a grade por potência" : "Esta O.S. foi emitida antes da grade"}. Se deixar a grade em branco, ficam os dados atuais: ${esc((F.gradeAntiga.servicos || []).map(s => SERVN[s] || s).join(", ") || "sem serviço")}${F.gradeAntiga.splits != null ? ", " + F.gradeAntiga.splits + " split(s)" : ""}.`);
     if (soma || nserv) L.push(`<b>Máquinas nos ambientes: ${soma}</b> · <b>Serviços na grade: ${nserv}</b>`);
+    const acima = tiposAcima(d.solicitado, soma);
+    if (acima.length) L.push(`<span class="txbad">${acima.map(([s, t]) => `${esc(nomeServ(s))}: ${t} para ${soma} máquina(s)`).join("; ")}. Cada máquina recebe no máximo um serviço de cada tipo.</span>`);
     if (nserv && nserv < soma) L.push(`<span class="txbad">Faltam ${soma - nserv} serviço(s): cada máquina dos ambientes precisa de ao menos um serviço na grade.</span>`);
     else if (nserv && !soma) L.push(`<span class="txbad">Informe os ambientes e quantas máquinas há em cada um.</span>`);
-    else if (nserv > soma) L.push(`Há ${nserv - soma} serviço(s) a mais que máquinas: confira se alguma máquina recebe dois serviços (ex.: desinstalar e instalar em outra sala).`);
+    else if (nserv > soma && !acima.length) L.push(`Há ${nserv - soma} serviço(s) a mais que máquinas: confira se alguma máquina recebe serviços de tipos diferentes (ex.: desinstalar e instalar em outra sala).`);
     if (EQUIPE && G.contrato && val > 0) L.push(`Valor estimado pelos preços do contrato: <b>${MED.brl(val)}</b>.`);
     if (!G.contrato && $("nEmp").value) L.push("Esta empresa não tem contrato com preços cadastrados: a grade usa as faixas comuns, sem valor estimado.");
     if ((F.gradeFora || []).length) L.push(`<span class="txbad">Saíram da grade por não estarem no contrato da empresa escolhida: ${esc(F.gradeFora.join("; "))}.</span>`);
@@ -482,6 +487,7 @@ window.iniciarEmissao = function (P) {
     const chaves = d.ambientes.filter(a => a.ambiente).map(a => (a.ambiente === "Outro" ? "O:" + a.outro.toUpperCase() : a.ambiente) + "|" + (a.ident || "").toUpperCase());
     if (new Set(chaves).size !== chaves.length) f.push(["Há ambiente repetido: some as quantidades em uma linha só ou diferencie pela identificação (ex.: 01, 04)", $("nAmb")]);
     const nserv = somaServ(d.solicitado), nmaq = d.ambientes.reduce((t, a) => t + (Number.isInteger(a.splits) && a.splits > 0 ? a.splits : 0), 0);
+    tiposAcima(d.solicitado, nmaq).forEach(([s, t]) => f.push([`${nomeServ(s)}: ${t} serviço(s) para ${nmaq} máquina(s). Cada máquina recebe no máximo um serviço de cada tipo`, $("bServ")]));
     if (nserv && nmaq && nserv < nmaq) f.push([`Serviços na grade (${nserv}) menos que as máquinas dos ambientes (${nmaq}): cada máquina precisa de ao menos um serviço`, $("bServ")]);
     if (m.campos.responsavel.obrigatorio && !d.resp_nome) f.push(["Nome do responsável pela entidade", $("nRespN")]);
     if ((m.campos.responsavel.obrigatorio || d.resp_nome) && !d.resp_contato) f.push(["Telefone ou e-mail do responsável", $("nRespC")]);
@@ -766,6 +772,7 @@ window.iniciarEmissao = function (P) {
           if (campoIt) {
             if (MED.contratoNa(o.emp, v.data) !== MED.contratoNa(o.emp, campoIt.data)) return "A data escolhida cai em outro período do contrato: feche e registre de novo para ver os itens desse período.";
             const e = MED.validarItens(v.itens); if (e) return e;
+            if (v.itens.length && !(await MED.confirmaDif(o, v.itens))) return false;
             if (!v.itens.length && MED.exige(o.emp, v.data)) return `Informe os itens do contrato executados (exigidos nos atendimentos a partir de ${fmt(MED.medDesde())}).`;
             itens = corr ? (itensMudaram(v.itens) ? v.itens : null) : (v.itens.length ? v.itens : null);
           }

@@ -37,6 +37,37 @@ window.iniciarMedicao = function (P) {
   // serviços do contrato da empresa na data (para a grade da emissão): tipo, faixa e preço; vazio se não houver contrato
   const servicosContrato = (emp, data) => { const ct = contratoNa(emp, data) || contratosDa(emp).find(c => c.ativo); if (!ct) return [];
     return itensDo(ct.id).filter(i => i.grupo === "Serviço").map(i => ({ tipo: i.tipo, faixa: i.faixa, item_id: i.id, preco: preco(i.id, data) })); };
+  // ---------- 2.14: pedido na emissão (grade) x serviços informados no atendimento ----------
+  // lista: [{ item_id, quantidade }]. Devolve null se não há o que comparar; senão, as diferenças (vazio = confere)
+  function difPedido(o, lista) {
+    if (!o || !o.solicitado || !o.solicitado.length || !lista) return null;
+    const ped = {}, exe = {}, chave = (t, f) => t + "|" + f;
+    o.solicitado.forEach(x => { const k = chave(UI.TIPO_CT[x.servico] || x.servico, x.faixa); ped[k] = (ped[k] || 0) + x.qtd; });
+    let servicos = 0;
+    lista.forEach(r => { const it = item(r.item_id); if (!it || it.grupo !== "Serviço" || !(r.quantidade > 0)) return; servicos++; const k = chave(it.tipo, it.faixa); exe[k] = (exe[k] || 0) + r.quantidade; });
+    if (!servicos) return null;
+    return [...new Set(Object.keys(ped).concat(Object.keys(exe)))].filter(k => (ped[k] || 0) !== (exe[k] || 0))
+      .map(k => { const [tipo, faixa] = k.split("|"); return { tipo, faixa, pedido: ped[k] || 0, exec: exe[k] || 0 }; })
+      .sort((a, b) => a.tipo.localeCompare(b.tipo) || UI.ordFaixa(a.faixa) - UI.ordFaixa(b.faixa));
+  }
+  const txtDif = d => d.map(x => `${x.tipo} ${x.faixa} BTU: pedido ${x.pedido}, informado ${x.exec}`);
+  const difOS = o => difPedido(o, itensOS(o).map(r => ({ item_id: r.x.item_id, quantidade: r.x.quantidade })));
+  const htmlDif = (d, quem) => !d ? "" : d.length
+    ? `<div class="faixa warn difp"><b>Serviços diferentes do pedido na emissão.</b>${quem ? " " + quem : ""}<ul>${txtDif(d).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`
+    : `<div class="faixa ok difp">Os serviços informados conferem com o pedido na emissão.</div>`;
+  // 2.14: peças em quantidade maior que o número de máquinas da O.S. (por tipo de peça, somando as faixas; só itens em "Unidade")
+  function pecasAcima(o, lista) {
+    const maq = +o.splits || 0; if (!maq || !lista) return [];
+    const t = {};
+    lista.forEach(r => { const it = item(r.item_id); if (!it || it.grupo !== "Peça" || !(r.quantidade > 0) || (it.unidade && it.unidade !== "Unidade")) return; t[it.tipo] = (t[it.tipo] || 0) + r.quantidade; });
+    return Object.entries(t).filter(([, q]) => q > maq).map(([tipo, qtd]) => ({ tipo, qtd, maq })).sort((a, b) => a.tipo.localeCompare(b.tipo));
+  }
+  const txtPecas = d => d.map(x => `${x.tipo}: ${x.qtd} para ${x.maq} máquina(s)`);
+  const pecasOS = o => pecasAcima(o, itensOS(o).map(r => ({ item_id: r.x.item_id, quantidade: r.x.quantidade })));
+  const htmlPecas = d => !d || !d.length ? "" : `<div class="faixa warn difp"><b>Peças em quantidade maior que o número de máquinas da O.S.</b> Confira se está certo.<ul>${txtPecas(d).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`;
+  // referência do pedido: ambientes e grade
+  const blocoPedido = o => !o.solicitado || !o.solicitado.length ? "" : `<details class="itref" open><summary>Pedido na emissão</summary>
+    ${(o.ambientes || []).length ? `<div class="mun"><b>Ambientes:</b> ${esc(UI.txtAmb(o.ambientes))}</div>` : ""}${UI.tabelaSol(o.solicitado, "Serviços solicitados")}</details>`;
   // itens declarados numa O.S., com a conferência (só a gestão recebe a conferência)
   function itensOS(o) {
     const confs = M().itensConf || [];
@@ -67,11 +98,13 @@ window.iniciarMedicao = function (P) {
     return {
       id: "itens", tipo: "custom", obrig, rot: "Itens do contrato executados",
       dica: `Contrato ${ct.numero}. Informe cada serviço e cada peça trocada, com a faixa de potência (BTU) do equipamento e a quantidade.` + (obrig ? "" : " Opcional para este atendimento."),
-      html: `<div class="itw"><div class="itl">${ini}</div><button type="button" class="btn itadd">+ Adicionar item</button><div class="itt"></div></div>`,
+      html: `<div class="itw">${blocoPedido(o)}<div class="itl">${ini}</div><button type="button" class="btn itadd">+ Adicionar item</button><div class="itt"></div><div class="itp"></div></div>`,
       ligar(el) {
         const tot = () => { let s = 0; el.querySelectorAll(".itr").forEach(r => { const id = r.querySelector(".its").value, q = +r.querySelector(".itq").value, pu = id ? preco(id, data) : null;
           const v = pu != null && q > 0 ? pu * q : null; r.querySelector(".itv").textContent = v != null ? brl(v) : ""; s += v || 0; });
-          el.querySelector(".itt").innerHTML = s ? `Total declarado: <b>${brl(s)}</b>` : ""; };
+          el.querySelector(".itt").innerHTML = s ? `Total declarado: <b>${brl(s)}</b>` : "";
+          const L = [...el.querySelectorAll(".itr")].map(r => ({ item_id: r.querySelector(".its").value, quantidade: +r.querySelector(".itq").value }));
+          el.querySelector(".itp").innerHTML = htmlDif(difPedido(o, L)) + htmlPecas(pecasAcima(o, L)); };
         const ligarLinha = r => { r.querySelector(".its").onchange = tot; r.querySelector(".itq").oninput = tot;
           r.querySelector(".itx").onclick = () => { if (el.querySelectorAll(".itr").length > 1) r.remove(); else { r.querySelector(".its").value = ""; r.querySelector(".itq").value = ""; } tot(); }; };
         el.querySelectorAll(".itr").forEach(ligarLinha);
@@ -113,6 +146,7 @@ window.iniciarMedicao = function (P) {
           <td class="n">${nf(r.x.quantidade)}</td><td class="n">${brl(r.pu)}</td><td class="n">${brl(r.decl)}</td>${GESTAO ? `<td class="n">${r.c ? `<span class="${r.c.aceita < r.x.quantidade ? "txbad" : ""}">${nf(r.c.aceita)}</span>` : '<span class="mun">a conferir</span>'}</td>` : ""}</tr>`).join("")}
         </tbody><tfoot><tr><td colspan="3"><b>Total declarado</b></td><td class="n"><b>${brl(v.decl)}</b></td>${GESTAO ? `<td class="n">${v.aceito != null ? "<b>" + brl(v.aceito) + "</b>" : ""}</td>` : ""}</tr></tfoot></table></div>
         ${!GESTAO && L.some(r => r.x.conferido) ? '<div class="faixa info">Itens já conferidos pela fiscalização. Para corrigir, fale com a GMAP.</div>' : ""}
+        ${htmlDif(difOS(o))}${htmlPecas(pecasOS(o))}
         <div class="mun">Preços vigentes em ${fmt(o.atend)}. Declarado por ${esc(L[0].x.declarado_nome || "")}${L[0].x.declarado_em ? " em " + fmt(diaLocal(L[0].x.declarado_em)) : ""}.</div>`
         : `<div class="faixa ${ex ? "warn" : "info"}">${ex ? `<b>Itens não informados.</b> Exigidos nos atendimentos a partir de ${fmt(medDesde())}.` : "Nenhum item informado (não exigido para este atendimento)."}</div>`}
       ${podeInformar(o) ? `<div class="dacoes">${UI.botaoIcone("editar", L.length ? "Alterar itens" : "Informar itens").replace('data-acao="editar"', 'id="mItens"')}</div>` : ""}</div>`;
@@ -129,6 +163,7 @@ window.iniciarMedicao = function (P) {
       campos: [campo].concat(tinha ? [{ id: "motivo", rot: "Motivo da alteração", tipo: "textarea", obrig: true, min: 10 }] : []),
       enviar: async v => {
         const e = validarItens(v.itens); if (e) return e;
+        if (!(await confirmaDif(o, v.itens))) return false;
         const r = await rpc("os_itens_salvar", { p_id: o.id, p_itens: v.itens, p_motivo: v.motivo || null });
         if (r.erro) return r.erro;
         await P.recarregar(); P.aviso("Itens salvos.", "ok"); P.openDet(o.id); return null;
@@ -405,5 +440,121 @@ window.iniciarMedicao = function (P) {
       <div class="foot">Documento gerado pelo Painel de O.S. de Climatização em ${new Date().toLocaleString("pt-BR")}. Valores pelos preços vigentes na data de cada atendimento.</div></div>`);
   }
 
-  return { servicosContrato, campoItens, validarItens, exige, contratoNa, itensOS, valorOS, resumoItens, blocoDetalhe, ligarDetalhe, render, contarAlertas, resumoAlertas, temContrato, brl, medDesde, nomeItem, codigo };
+  // ======================================================================
+  // 2.14: Faturamento. Relatório das O.S. atendidas num período, com resumo executivo,
+  // analítico por O.S. e por item, exportação e versão para imprimir (anexo da solicitação de pagamento).
+  // Só lê o que já está carregado na tela: valores informados pela empresa, sem a conferência da fiscalização.
+  // ======================================================================
+  const FST = { emp: null, de: null, ate: null, sei: "", fora: new Set() };
+  const pdfDesde = () => (CTX.config && CTX.config.pdf_obrigatorio_desde) || "2026-12-01";
+  const chaveFat = () => "fat-" + FST.emp;
+  const lerFat = () => { try { const v = JSON.parse(localStorage.getItem(chaveFat()) || "{}"); FST.sei = v.sei || ""; FST.fora = new Set(v.fora || []); } catch (e) { FST.sei = ""; FST.fora = new Set(); } };
+  const gravarFat = () => { try { localStorage.setItem(chaveFat(), JSON.stringify({ sei: FST.sei, fora: [...FST.fora] })); } catch (e) {} };
+  const mesAnt = () => { const d = new Date(hoje + "T12:00:00"); d.setDate(1); d.setMonth(d.getMonth() - 1); const a = d.toISOString().slice(0, 10); d.setMonth(d.getMonth() + 1); d.setDate(0); return [a, d.toISOString().slice(0, 10)]; };
+  const mesAtual = () => [hoje.slice(0, 8) + "01", hoje];
+  const dias30 = () => { const d = new Date(hoje + "T12:00:00"); d.setDate(d.getDate() - 29); return [d.toISOString().slice(0, 10), hoje]; };
+  const r2 = v => Math.round((v || 0) * 100) / 100;
+  // uma O.S. no relatório: valor e pendências
+  function linhaFat(o) {
+    const L = itensOS(o), temCt = !!contratoNa(o.emp, o.atend);
+    const serv = L.filter(r => r.it.grupo === "Serviço").reduce((t, r) => t + (r.decl || 0), 0), pec = L.filter(r => r.it.grupo !== "Serviço").reduce((t, r) => t + (r.decl || 0), 0);
+    const avulso = !L.length && o.avulso_valor != null ? +o.avulso_valor : null;
+    const pend = [];
+    if (L.length && L.some(r => r.pu == null)) pend.push("Item sem preço na data do atendimento");
+    if (!L.length && exige(o.emp, o.atend)) pend.push("Itens do contrato não informados");
+    if (!L.length && !temCt && o.avulso_valor == null) pend.push("Valor não informado");
+    if (!o.pdf_caminho && o.criada && o.criada >= pdfDesde()) pend.push("Falta a O.S. assinada (PDF)");
+    return { o, L, serv, pec, total: avulso != null ? avulso : serv + pec, avulso, pend };
+  }
+  function dadosFat() {
+    const todas = P.todos().filter(o => o.emp === FST.emp && o.status === "Atendida" && o.atend && o.atend >= FST.de && o.atend <= FST.ate)
+      .sort((a, b) => a.atend.localeCompare(b.atend) || String(a.os).localeCompare(String(b.os), "pt-BR", { numeric: true }));
+    const linhas = todas.map(linhaFat), dentro = linhas.filter(r => !FST.fora.has(String(r.o.id))), fora = linhas.filter(r => FST.fora.has(String(r.o.id)));
+    // por item: soma de quantidades e valores (o valor unitário pode mudar no período, então mostra o total e, se único, o unitário)
+    const itens = {};
+    dentro.forEach(r => r.L.forEach(i => { const k = String(i.x.item_id); const t = itens[k] || (itens[k] = { it: i.it, qtd: 0, valor: 0, pus: new Set() }); t.qtd += i.x.quantidade; t.valor += i.decl || 0; if (i.pu != null) t.pus.add(i.pu); }));
+    const porItem = Object.values(itens).sort((a, b) => (a.it.grupo === b.it.grupo ? 0 : a.it.grupo === "Serviço" ? -1 : 1) || a.it.item - b.it.item);
+    const agrupa = f => { const m = {}; dentro.forEach(r => { const k = f(r.o) || "Não informado"; const g = m[k] || (m[k] = { k, n: 0, v: 0 }); g.n++; g.v += r.total; }); return Object.values(m).sort((a, b) => b.v - a.v || a.k.localeCompare(b.k)); };
+    const tot = dentro.reduce((t, r) => ({ v: t.v + r.total, s: t.s + r.serv, p: t.p + r.pec, a: t.a + (r.avulso || 0) }), { v: 0, s: 0, p: 0, a: 0 });
+    const ct = contratoNa(FST.emp, FST.ate) || contratoNa(FST.emp, FST.de) || contratosDa(FST.emp).find(c => c.ativo) || null;
+    return { todas: linhas, dentro, fora, porItem, porGre: agrupa(o => o.gre), porMun: agrupa(o => o.mun), tot, ct, pend: dentro.filter(r => r.pend.length) };
+  }
+  const NOTA_FAT = "Valores informados pela empresa no atendimento, pelos preços vigentes na data de cada atendimento, sujeitos à conferência da fiscalização.";
+  function renderFat() {
+    const v = $("v-fat"); if (!v) return;
+    const emps = EMPRESA ? [EMPRESA] : [...new Set(P.todos().filter(o => o.status === "Atendida").map(o => o.emp))].sort((a, b) => (EMPN[a] || a).localeCompare(EMPN[b] || b));
+    if (!FST.emp || !emps.includes(FST.emp)) { FST.emp = emps[0] || null; if (FST.emp) lerFat(); }
+    if (!FST.de) [FST.de, FST.ate] = mesAnt();
+    if (!FST.emp) { v.innerHTML = `<div class="card"><h3>Faturamento</h3><p class="mun">Nenhuma O.S. atendida para mostrar.</p></div>`; return; }
+    const D = dadosFat(), T = D.tot;
+    const kpi = (r, x, d) => `<div class="kpi"><div class="v fatv">${x}</div><div class="l">${r}</div>${d ? `<div class="h">${d}</div>` : ""}</div>`;
+    const tab = (H, R, cls) => `<div class="tbl" style="max-height:none"><table class="nocard ${cls || ""}"><thead><tr>${H.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${R.join("")}</tbody></table></div>`;
+    v.innerHTML = `<div class="card fatf"><h3>Faturamento: O.S. atendidas no período</h3>
+      <div class="fatc">
+        ${EMPRESA ? `<div><span class="flt">Empresa</span><b>${esc(EMPN[FST.emp] || FST.emp)}</b></div>` : `<label><span class="flt">Empresa</span><select id="fEmp">${emps.map(e => `<option value="${esc(e)}" ${e === FST.emp ? "selected" : ""}>${esc(EMPN[e] || e)}</option>`).join("")}</select></label>`}
+        <label><span class="flt">Atendidas de</span><input type="date" id="fDe" value="${FST.de}"></label>
+        <label><span class="flt">até</span><input type="date" id="fAte" value="${FST.ate}"></label>
+        <label class="fsei"><span class="flt">Processo SEI do pagamento <small class="mun">opcional, sai no cabeçalho</small></span><input id="fSei" maxlength="40" placeholder="Ex.: 00011.012345/2026-11" value="${esc(FST.sei)}"></label>
+      </div>
+      <div class="fata"><button class="btn" data-p="ant">Mês anterior</button><button class="btn" data-p="atual">Mês atual</button><button class="btn" data-p="30">Últimos 30 dias</button>
+        <span class="sp"></span><button class="btn" id="fXlsF" ${D.dentro.length ? "" : "disabled"}>Exportar Excel</button><button class="btn pri" id="fPrt" ${D.dentro.length ? "" : "disabled"}>Imprimir / PDF</button></div>
+      <div class="faixa info">${NOTA_FAT}</div></div>
+    <div class="kpis">${kpi("O.S. no relatório", nf(D.dentro.length), D.fora.length ? `${nf(D.fora.length)} desmarcada(s), fora do resumo` : `de ${nf(D.todas.length)} atendida(s) no período`)}${kpi("Valor total", brl(T.v))}${kpi("Serviços", brl(T.s))}${kpi("Peças", brl(T.p))}${T.a ? kpi("Sem contrato (valor da nota)", brl(T.a)) : ""}</div>
+    ${D.pend.length ? `<div class="card"><h3>Pendências que podem atrasar o pagamento (${nf(D.pend.length)})</h3>${tab(["Nº O.S.", "Escola", "Atendida em", "Pendência"], D.pend.map(r => `<tr class="r" data-id="${r.o.id}"><td><b>${esc(r.o.os)}</b></td><td>${esc(tc(r.o.escola || ""))}</td><td>${fmt(r.o.atend)}</td><td>${esc(r.pend.join("; "))}</td></tr>`))}</div>` : ""}
+    <div class="card"><h3>Resumo por item</h3>${D.porItem.length ? tab(["Grupo", "Item", "Faixa (BTU)", "Quantidade", "Valor unitário", "Valor total"], D.porItem.map(t => `<tr><td>${esc(t.it.grupo)}</td><td>${esc(t.it.tipo)}</td><td>${esc(t.it.faixa)}</td><td class="num">${nf(t.qtd)}</td><td class="num">${t.pus.size === 1 ? brl([...t.pus][0]) : t.pus.size ? "varia no período" : "sem preço"}</td><td class="num">${brl(t.valor)}</td></tr>`).concat([`<tr class="tot"><td colspan="5"><b>Total dos itens</b></td><td class="num"><b>${brl(T.s + T.p)}</b></td></tr>`])) : '<p class="mun">Nenhum item do contrato informado nas O.S. do relatório.</p>'}</div>
+    ${!D.dentro.length ? "" : `<div class="grid2"><div class="card"><h3>Por GRE</h3>${tab(["GRE", "O.S.", "Valor"], D.porGre.map(g => `<tr><td>${esc(g.k)}</td><td class="num">${nf(g.n)}</td><td class="num">${brl(g.v)}</td></tr>`))}</div>
+      <div class="card"><h3>Por município</h3>${tab(["Município", "O.S.", "Valor"], D.porMun.map(g => `<tr><td>${esc(tc(g.k))}</td><td class="num">${nf(g.n)}</td><td class="num">${brl(g.v)}</td></tr>`))}</div></div>`}
+    <div class="card"><div class="fish"><h3>O.S. atendidas no período (${nf(D.todas.length)})</h3><div class="acoes">${D.todas.length ? `<button class="btn" id="fTodas">Marcar todas</button>` : ""}</div></div>
+      <p class="mun">Desmarque as O.S. que não vão entrar nesta solicitação de pagamento. A escolha fica guardada neste navegador.</p>
+      ${D.todas.length ? tab(["Incluir", "Nº O.S.", "Escola", "GRE", "Município", "Atendida em", "Itens", "Valor", "Pendência"], D.todas.map(r => { const f = FST.fora.has(String(r.o.id));
+        return `<tr class="r${f ? " fatfora" : ""}" data-id="${r.o.id}"><td><input type="checkbox" class="fInc" data-inc="${r.o.id}" ${f ? "" : "checked"} aria-label="Incluir a O.S. ${esc(r.o.os)} no relatório"></td><td><b>${esc(r.o.os)}</b></td><td><div class="esc">${esc(tc(r.o.escola || ""))}</div></td><td>${esc(r.o.gre || "")}</td><td>${esc(tc(r.o.mun || ""))}</td><td>${fmt(r.o.atend)}</td><td>${r.L.length ? esc(resumoItens(r.o)) : r.avulso != null ? "Valor da nota (sem contrato)" : ""}</td><td class="num">${brl(r.total)}</td><td>${r.pend.length ? `<span class="badge b-warn" title="${esc(r.pend.join("; "))}">${r.pend.length === 1 ? esc(r.pend[0]) : nf(r.pend.length) + " pendências"}</span>` : ""}</td></tr>`; }), "fatt") : '<p class="mun">Nenhuma O.S. atendida neste período.</p>'}</div>`;
+    const re = () => renderFat();
+    if ($("fEmp")) $("fEmp").onchange = e => { FST.emp = e.target.value; lerFat(); re(); };
+    $("fDe").onchange = e => { if (e.target.value) { FST.de = e.target.value; if (FST.ate < FST.de) FST.ate = FST.de; re(); } };
+    $("fAte").onchange = e => { if (e.target.value) { FST.ate = e.target.value; if (FST.de > FST.ate) FST.de = FST.ate; re(); } };
+    $("fSei").onchange = e => { FST.sei = e.target.value.trim(); gravarFat(); };
+    v.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { [FST.de, FST.ate] = b.dataset.p === "ant" ? mesAnt() : b.dataset.p === "atual" ? mesAtual() : dias30(); re(); });
+    v.querySelectorAll(".fInc").forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => { const id = c.dataset.inc; c.checked ? FST.fora.delete(id) : FST.fora.add(id); gravarFat(); re(); }; });
+    if ($("fTodas")) $("fTodas").onclick = () => { D.todas.forEach(r => FST.fora.delete(String(r.o.id))); gravarFat(); re(); };
+    v.querySelectorAll("tr.r").forEach(tr => tr.onclick = e => { if (e.target.closest("input")) return; const o = P.find(tr.dataset.id); if (o) P.openDet(o.id); });
+    if ($("fXlsF")) $("fXlsF").onclick = () => exportarFat(dadosFat());
+    if ($("fPrt")) $("fPrt").onclick = () => imprimirFat(dadosFat());
+  }
+  const cabFat = (D, titulo) => [[titulo], ["Empresa", EMPN[FST.emp] || FST.emp], ["Contrato", D.ct ? D.ct.numero : "sem contrato cadastrado"], ["Período (data do atendimento)", fmt(FST.de) + " a " + fmt(FST.ate)],
+    ["Processo SEI do pagamento", FST.sei || "não informado"], ["Gerado em", new Date().toLocaleString("pt-BR") + " por " + (CTX.nome || "")], [NOTA_FAT], []];
+  const nomeFat = () => ("Faturamento_" + (EMPN[FST.emp] || FST.emp) + "_" + FST.de + "_a_" + FST.ate).replace(/[^\p{L}\p{N}_-]+/gu, "_") + ".xlsx";
+  function exportarFat(D) {
+    const T = D.tot, res = cabFat(D, "Relatório de faturamento: resumo").concat([["O.S. no relatório", D.dentro.length], ["O.S. desmarcadas (fora do resumo)", D.fora.length], ["Valor total (R$)", r2(T.v)], ["Serviços (R$)", r2(T.s)], ["Peças (R$)", r2(T.p)]].concat(T.a ? [["Sem contrato, valor da nota (R$)", r2(T.a)]] : []),
+      [[], ["Por item"], ["Grupo", "Item", "Faixa (BTU)", "Quantidade", "Valor unitário (R$)", "Valor total (R$)"]], D.porItem.map(t => [t.it.grupo, t.it.tipo, t.it.faixa, t.qtd, t.pus.size === 1 ? [...t.pus][0] : t.pus.size ? "varia no período" : "sem preço", r2(t.valor)]),
+      [[], ["Por GRE"], ["GRE", "O.S.", "Valor (R$)"]], D.porGre.map(g => [g.k, g.n, r2(g.v)]), [[], ["Por município"], ["Município", "O.S.", "Valor (R$)"]], D.porMun.map(g => [tc(g.k), g.n, r2(g.v)]));
+    const linhaOS = r => [r.o.os, tc(r.o.escola || ""), r.o.inep || "", r.o.gre || "", tc(r.o.mun || ""), fmt(r.o.criada), fmt(r.o.atend), r.L.length ? resumoItens(r.o) : r.avulso != null ? "Valor da nota (sem contrato)" : "", r2(r.serv), r2(r.pec), r2(r.total), r.o.pdf_caminho ? "Sim" : "Não", r.pend.join("; ")];
+    const CABOS = ["Nº O.S.", "Escola", "INEP", "GRE", "Município", "Emitida em", "Atendida em", "Itens", "Serviços (R$)", "Peças (R$)", "Total (R$)", "O.S. assinada (PDF)", "Pendências"];
+    const det = []; D.dentro.forEach(r => r.L.forEach(i => det.push([r.o.os, tc(r.o.escola || ""), fmt(r.o.atend), codigo(i.it, FST.emp), i.it.grupo, i.it.tipo, i.it.faixa, i.x.quantidade, i.pu ?? "sem preço", r2(i.decl)])));
+    P.xlsx(nomeFat(), [["Resumo", res], ["O.S. no relatório", cabFat(D, "O.S. no relatório").concat([CABOS], D.dentro.length ? D.dentro.map(linhaOS) : [["Nenhuma O.S."]])],
+      ["Itens por O.S.", cabFat(D, "Itens por O.S.").concat([["Nº O.S.", "Escola", "Atendida em", "Código", "Grupo", "Tipo", "Faixa (BTU)", "Quantidade", "Valor unitário (R$)", "Total (R$)"]], det.length ? det : [["Nenhum item do contrato informado."]])],
+      ["Desmarcadas", cabFat(D, "O.S. atendidas no período que ficaram fora deste relatório").concat([CABOS], D.fora.length ? D.fora.map(linhaOS) : [["Nenhuma O.S. desmarcada."]])]]);
+  }
+  function imprimirFat(D) {
+    const T = D.tot, tb = (H, R, num) => `<table><thead><tr>${H.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${R.map(r => `<tr>${r.map((x, i) => `<td${num && num.includes(i) ? ' class="num"' : ""}>${esc(x ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    P.doPrint(`<div class="rp rfat">${P.ph("Relatório de faturamento")}<h2>O.S. atendidas: ${esc(EMPN[FST.emp] || FST.emp)}</h2>
+      <table class="rcab"><tbody><tr><td><b>Contrato</b></td><td>${esc(D.ct ? D.ct.numero : "sem contrato cadastrado")}</td><td><b>Período</b></td><td>${fmt(FST.de)} a ${fmt(FST.ate)} (data do atendimento)</td></tr>
+        <tr><td><b>Processo SEI</b></td><td>${esc(FST.sei || "não informado")}</td><td><b>Gerado em</b></td><td>${new Date().toLocaleString("pt-BR")} por ${esc(CTX.nome || "")}</td></tr></tbody></table>
+      <h3>Resumo</h3>${tb(["O.S. no relatório", "Valor total", "Serviços", "Peças"].concat(T.a ? ["Sem contrato (nota)"] : []), [[nf(D.dentro.length), brl(T.v), brl(T.s), brl(T.p)].concat(T.a ? [brl(T.a)] : [])], [1, 2, 3, 4])}
+      ${D.porItem.length ? `<h3>Por item</h3>${tb(["Grupo", "Item", "Faixa (BTU)", "Qtd.", "Valor unitário", "Valor total"], D.porItem.map(t => [t.it.grupo, t.it.tipo, t.it.faixa, nf(t.qtd), t.pus.size === 1 ? brl([...t.pus][0]) : t.pus.size ? "varia" : "sem preço", brl(t.valor)]).concat([["Total", "", "", "", "", brl(T.s + T.p)]]), [3, 4, 5])}` : ""}
+      <h3>O.S. (${nf(D.dentro.length)})</h3>${tb(["Nº O.S.", "Escola", "Município", "Atendida", "Itens", "Valor"], D.dentro.map(r => [r.o.os, tc(r.o.escola || ""), tc(r.o.mun || ""), fmt(r.o.atend), r.L.length ? resumoItens(r.o) : r.avulso != null ? "Valor da nota" : "", brl(r.total)]).concat([["Total", "", "", "", "", brl(T.v)]]), [5])}
+      ${D.fora.length ? `<p class="foot">${nf(D.fora.length)} O.S. atendida(s) no período ficaram fora deste relatório: ${esc(D.fora.map(r => r.o.os).join(", "))}.</p>` : ""}
+      ${D.pend.length ? `<p class="foot"><b>Pendências:</b> ${esc(D.pend.map(r => r.o.os + " (" + r.pend.join("; ") + ")").join("; "))}.</p>` : ""}
+      <div class="foot">${NOTA_FAT} Documento gerado pelo Painel de O.S. de Climatização.</div></div>`);
+  }
+
+  // confirmação antes de salvar serviços diferentes do pedido (não bloqueia)
+  async function confirmaDif(o, lista) {
+    const d = difPedido(o, lista) || [], pc = pecasAcima(o, lista); if (!d.length && !pc.length) return true;
+    const partes = [];
+    if (d.length) partes.push(`Serviços diferentes do pedido na emissão:<ul>${txtDif(d).map(t => `<li>${esc(t)}</li>`).join("")}</ul>`);
+    if (pc.length) partes.push(`Peças em quantidade maior que o número de máquinas:<ul>${txtPecas(pc).map(t => `<li>${esc(t)}</li>`).join("")}</ul>`);
+    return UI.confirmar({ titulo: d.length && pc.length ? "Confira os serviços e as peças" : d.length ? "Serviços diferentes do pedido" : "Peças acima do número de máquinas", botao: "Registrar assim mesmo", voltar: "Voltar e corrigir",
+      texto: partes.join("") + "Se o atendimento foi mesmo assim, registre; a fiscalização vê o aviso na conferência." });
+  }
+  return { renderFat, pecasAcima, pecasOS, txtPecas, htmlPecas, difPedido, difOS, txtDif, htmlDif, blocoPedido, confirmaDif, servicosContrato, campoItens, validarItens, exige, contratoNa, itensOS, valorOS, resumoItens, blocoDetalhe, ligarDetalhe, render, contarAlertas, resumoAlertas, temContrato, brl, medDesde, nomeItem, codigo };
 };

@@ -45,6 +45,8 @@ window.iniciarFiscalizacao = function (P) {
       if (lag != null && lag > LIMITE_REGISTRO) a.push(["tarde", `Registrado ${plural(lag, "dia", "dias")} depois da data informada`]);
       if (o.pend) a.push(["pend", "Empresa relatou pendências"]);
       if (MED.exige(o.emp, o.atend) && !MED.itensOS(o).length) a.push(["semItens", "Sem os itens do contrato"]);
+      const dp = MED.difOS(o); if (dp && dp.length) a.push(["difPed", "Serviços diferentes do pedido: " + MED.txtDif(dp).join("; ")]);
+      const pc = MED.pecasOS(o); if (pc.length) a.push(["pecaMaq", "Peças acima das máquinas: " + MED.txtPecas(pc).join("; ")]);
       if (c && c.situacao !== "pendente" && o.atendido_registrado_em && Date.parse(c.em) < Date.parse(o.atendido_registrado_em)) a.push(["mudou", "Atendimento alterado depois da conferência"]);
       const dup = [...new Set(o.serv.flatMap(s => (porChave[(o.inep || o.escola) + "|" + s] || []).filter(x => x !== o)))];
       if (dup.length) a.push(["dup", "Mesma escola e serviço no período: " + dup.map(x => x.os).join(", ")]);
@@ -52,7 +54,7 @@ window.iniciarFiscalizacao = function (P) {
     });
   }
   const ALERTAS = { fora: "Fora do prazo", semPdf: "Sem O.S. assinada", tarde: `Registro tardio (mais de ${LIMITE_REGISTRO} dias)`, antes: "Data anterior à emissão",
-                    dup: "Mesma escola e serviço", pend: "Pendências relatadas", mudou: "Alterada depois da conferência", semItens: "Sem itens do contrato" };
+                    dup: "Mesma escola e serviço", pend: "Pendências relatadas", mudou: "Alterada depois da conferência", semItens: "Sem itens do contrato", difPed: "Diferente do pedido", pecaMaq: "Peças acima das máquinas" };
 
   function dados() {
     const { de, ate } = periodo();
@@ -186,7 +188,8 @@ window.iniciarFiscalizacao = function (P) {
     UI.dialogo({
       titulo: um ? `Conferência da O.S. ${lista[0].os}` : `Conferência de ${nf(lista.length)} O.S.`, botao: "Registrar conferência",
       texto: (um ? `${esc(tc(lista[0].escola || ""))} · atendida em ${fmt(lista[0].atend)}` : "A mesma situação vale para todas as selecionadas.") +
-        "<br>A O.S. não muda; a conferência fica registrada com o seu nome e a data, e a empresa não vê.",
+        "<br>A O.S. não muda; a conferência fica registrada com o seu nome e a data, e a empresa não vê." +
+        (um ? MED.blocoPedido(lista[0]) + MED.htmlDif(MED.difOS(lista[0])) + MED.htmlPecas(MED.pecasOS(lista[0])) : (n => n ? `<div class="faixa warn difp">${n} das O.S. selecionadas têm serviços diferentes do pedido. Confira uma a uma, se precisar.</div>` : "")(lista.filter(o => (MED.difOS(o) || []).length).length)),
       campos: [
         { id: "sit", rot: "Situação", tipo: "select", obrig: true, valor: "conferida", aoMudar: ajustar,
           opcoes: [{ v: "conferida", t: "Conferida" }, { v: "ressalva", t: "Conferida com ressalva" }, { v: "glosada", t: "Glosada (não aceita para pagamento)" }].concat(jaConf ? [{ v: "pendente", t: "Desfazer a conferência (volta para a conferir)" }] : []) },
@@ -238,7 +241,17 @@ window.iniciarFiscalizacao = function (P) {
       ["Por tipo de serviço"], ["Serviço", "O.S.", "Splits", "No prazo", "Fora do prazo"]], S.porServ, [[], ["Por prioridade"], ["Prioridade", "O.S.", "No prazo", "Fora do prazo", "Atraso médio (dias)"]], S.porPrio,
       [[], ["Por GRE"], ["GRE", "O.S.", "Splits"]], S.porGre);
     const alertas = A.filter(x => x.alertas.length).flatMap(x => x.alertas.map(a => [x.o.os, EMPN[x.o.emp] || x.o.emp, x.o.escola, fmt(x.o.atend), a[1]]));
-    P.xlsx(nomeArq(de, ate) + ".xlsx", [["Resumo", res], ["O.S. atendidas", cab.concat([CAB], A.map(linhaOS))], ["Pontos de atenção", cab.concat([["Nº O.S.", "Empresa", "Escola", "Atendida em", "Ponto de atenção"]], alertas.length ? alertas : [["Nenhum ponto de atenção no período."]])]]);
+    // 2.14: uma linha por O.S., serviço e faixa, com o pedido e o informado
+    const pxi = A.filter(x => x.o.solicitado && x.o.solicitado.length).flatMap(x => {
+      const o = x.o, d = MED.difOS(o), pedidos = {}; o.solicitado.forEach(s => { const k = (UI.TIPO_CT[s.servico] || s.servico) + "|" + s.faixa; pedidos[k] = (pedidos[k] || 0) + s.qtd; });
+      const inf = {}; MED.itensOS(o).filter(r => r.it.grupo === "Serviço").forEach(r => { const k = r.it.tipo + "|" + r.it.faixa; inf[k] = (inf[k] || 0) + r.x.quantidade; });
+      const temItens = Object.keys(inf).length > 0;
+      return [...new Set(Object.keys(pedidos).concat(Object.keys(inf)))].sort().map(k => { const [t, f] = k.split("|"), p = pedidos[k] || 0, i = inf[k] || 0;
+        return [o.os, EMPN[o.emp] || o.emp, o.escola, fmt(o.atend), t, f, p, temItens ? i : "", temItens ? i - p : "", !temItens ? "Itens não informados" : i === p ? "Confere" : i > p ? "Acima do pedido" : "Abaixo do pedido"]; });
+    });
+    P.xlsx(nomeArq(de, ate) + ".xlsx", [["Resumo", res], ["O.S. atendidas", cab.concat([CAB], A.map(linhaOS))],
+      ["Pedido x informado", cab.concat([["Nº O.S.", "Empresa", "Escola", "Atendida em", "Serviço", "Faixa (BTU)", "Pedido na emissão", "Informado no atendimento", "Diferença", "Situação"]], pxi.length ? pxi : [["Nenhuma O.S. com a grade de serviços no período."]])],
+      ["Pontos de atenção", cab.concat([["Nº O.S.", "Empresa", "Escola", "Atendida em", "Ponto de atenção"]], alertas.length ? alertas : [["Nenhum ponto de atenção no período."]])]]);
   }
 
   function imprimir(de, ate, A, S) {
