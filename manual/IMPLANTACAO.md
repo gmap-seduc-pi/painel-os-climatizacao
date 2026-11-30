@@ -112,6 +112,7 @@ A planilha continua sendo a fonte. O painel é só consulta. A separação por e
    - **Um serviço de cada tipo por máquina** (migração 017): na grade, nenhum tipo de serviço passa do total de máquinas dos ambientes.
    - **Pedido x informado** (2.14): no atendimento, a empresa vê o pedido da emissão e o aviso do que difere; a fiscalização tem o ponto de atenção "Diferente do pedido" e a aba "Pedido x informado" na exportação; o analítico ganhou a aba "Serviços por potência".
    - **Faturamento** (2.14): aba para as empresas (e, no menu da engrenagem, para a equipe e o consultivo) com o relatório das O.S. atendidas no período, resumo, analítico, exportação e versão para imprimir. Mostra os valores informados, sujeitos à conferência.
+   - **Em atendimento** (migração 018): a empresa marca a O.S. em aberto como em atendimento, com a previsão obrigatória. O status continua Emitida e o prazo continua correndo. Todos veem o selo; previsão vencida aparece no Feed da empresa e na Auditoria.
      `update public.perfis set administrador = true where perfil = 'gmap' and email in ('email1@...', 'email2@...');`
      Depois disso, a marca é dada ou retirada pela aba Usuários, por um administrador. O sistema não deixa ficar sem nenhum administrador.
    - **O.S. impressa**: inclui campos para a empresa preencher no atendimento (data, acompanhante e telefone, patrimônio dos aparelhos) e o quadro "Serviços executados e peças trocadas", para anotar o que foi feito em cada aparelho.
