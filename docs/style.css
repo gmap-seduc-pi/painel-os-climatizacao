@@ -666,3 +666,23 @@ tr.cmpr>td{background:var(--soft);padding:0 10px 14px}
 .grade td.tt{font-weight:700;min-width:44px}
 .gradet{margin-top:6px}
 @media print{ .osgr .tsol{font-size:10.5px}.osgr .tsol th,.osgr .tsol td{padding:2px 6px;border-color:#999} }
+
+/* 2.14: pedido na emissão x serviços informados */
+.faixa.ok{background:var(--okbg,#E8F5EC);border-color:#B9DEC5}
+.difp ul{margin:4px 0 0 18px;padding:0}.difp li{margin:2px 0}
+.itref{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:0 0 10px;background:var(--graybg)}
+.itref summary{cursor:pointer;font-weight:600;font-size:13px}.itref .tsol{margin-top:6px}
+#cfm .sub ul{margin:6px 0 6px 18px;padding:0}
+
+/* 2.14: Faturamento */
+.fatc{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}.fatc label,.fatc>div{display:flex;flex-direction:column;gap:4px}
+.fatc .fsei{flex:1;min-width:220px}.fatc .fsei input{width:100%}
+.fata{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}.fata .sp{flex:1}
+.kpi .v.fatv{font-size:22px}
+.fatt tr.fatfora td{color:var(--muted);text-decoration:line-through}.fatt tr.fatfora td:first-child{text-decoration:none}
+.fatt td.num,.fatf td.num,table td.num{text-align:right;white-space:nowrap}
+tr.tot td{border-top:2px solid var(--line)}
+@media print{.rfat .rcab{margin:4px 0 8px}.rfat .rcab td{font-size:10.5px}.rfat td.num{text-align:right}}
+@media (max-width:700px){.fata .sp{display:none}.fatc>label{flex:1 1 45%}}
+#v-fat .grid2>*,#v-fat .kpis>*{min-width:0}#v-fat .tbl{overflow-x:auto}
+@media (max-width:700px){#v-fat .kpis{grid-template-columns:1fr 1fr;gap:8px}#v-fat .kpi{padding:10px 12px}#v-fat .kpi .v.fatv{font-size:18px}}

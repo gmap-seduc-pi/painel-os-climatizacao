@@ -542,14 +542,18 @@ function synth(L){
     tot:["Total",s.total,s.open,s.atend,canc(L),s.atBase?+(s.atNo/s.atBase*100).toFixed(1):null]};
 }
 const NOTA_SINT="Total = Em aberto + Atendidas + Canceladas.";
-const ANH=["Nº O.S.","Empresa","Status","Em revisão","Prioridade","Emitida em","Prazo","Atendida em","Situação do prazo","Dias de atraso","Escola / entidade","INEP","GRE","Município","Serviço","Splits","Origem","Nº da origem","Processo SEI"];
-const anRow=o=>[o.os,EMPN[o.emp]||o.emp,UI.rotStatus(o.status),o.revisao?"Sim":"",o.prio,fmt(o.criada),fmt(o.prazo),fmt(o.atend),o.sp,(o.atraso>0?o.atraso:""),o.escola,o.inep,o.gre,o.mun,o.serv.map(s=>SERVN[s]||s).join(", "),o.splits??"",o.origem?ORIG[o.origem]:"",o.origem_num||"",o.sei];
+const ANH=["Nº O.S.","Empresa","Status","Em revisão","Prioridade","Emitida em","Prazo","Atendida em","Situação do prazo","Dias de atraso","Escola / entidade","INEP","GRE","Município","Serviço","Splits","Origem","Nº da origem","Processo SEI","Ambientes e máquinas","Serviços solicitados por potência"];
+const anRow=o=>[o.os,EMPN[o.emp]||o.emp,UI.rotStatus(o.status),o.revisao?"Sim":"",o.prio,fmt(o.criada),fmt(o.prazo),fmt(o.atend),o.sp,(o.atraso>0?o.atraso:""),o.escola,o.inep,o.gre,o.mun,o.serv.map(s=>SERVN[s]||s).join(", "),o.splits??"",o.origem?ORIG[o.origem]:"",o.origem_num||"",o.sei,UI.txtAmb(o.ambientes),o.solicitado&&o.solicitado.length?UI.txtSol(o.solicitado):""];
+// 2.14: uma linha por O.S., serviço e faixa de BTU (para somar e filtrar no Excel)
+const SPH=["Nº O.S.","Empresa","Status","Prioridade","Emitida em","Atendida em","Escola / entidade","INEP","GRE","Município","Serviço","Faixa (BTU)","Quantidade solicitada"];
+const spRows=L=>L.filter(o=>o.solicitado&&o.solicitado.length).flatMap(o=>o.solicitado.slice().sort((a,b)=>a.servico.localeCompare(b.servico)||UI.ordFaixa(a.faixa)-UI.ordFaixa(b.faixa))
+  .map(s=>[o.os,EMPN[o.emp]||o.emp,UI.rotStatus(o.status),o.prio,fmt(o.criada),fmt(o.atend),o.escola,o.inep,o.gre,o.mun,SERVN[s.servico]||s.servico,s.faixa,s.qtd]));
 function xlsx(name,sheets){const wb=XLSX.utils.book_new();sheets.forEach(([n,aoa])=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=aoa[Math.min(4,aoa.length-1)].map((_,i)=>({wch:Math.min(48,Math.max(10,...aoa.map(r=>String(r[i]??"").length+2)))}));XLSX.utils.book_append_sheet(wb,ws,n)});XLSX.writeFile(wb,name)}
 function exp(x){
   const L=filaList(), head=[["Painel de O.S. de Climatização · GMAP | SEDUC-PI"],[filterText()],["Situação em "+fmt(REF)+" · emitido em "+stamp()],[]];
   if(x==="sx"){const S=synth(L); const blk=(t,rows,first)=>[[t],[first].concat(S.H.slice(1))].concat(rows).concat([[]]);
     xlsx("OS_relatorio_sintetico.xlsx",[["Sintético",head.concat([[NOTA_SINT],[]],blk("Por empresa",S.emp.concat([S.tot]),"Empresa"),blk("Por prioridade",S.prio.concat([S.tot]),"Prioridade"),blk("Por GRE",S.gre.concat([S.tot]),"GRE"))]]);}
-  if(x==="ax") xlsx("OS_relatorio_analitico.xlsx",[["Analítico",head.concat([ANH],L.map(anRow))]]);
+  if(x==="ax"){const sp=spRows(L); xlsx("OS_relatorio_analitico.xlsx",[["Analítico",head.concat([ANH],L.map(anRow))],["Serviços por potência",head.concat([["Uma linha por O.S., serviço e faixa de potência. O.S. emitidas antes da grade (versão 2.12) não aparecem aqui."],SPH],sp.length?sp:[["Nenhuma O.S. com a grade de serviços no filtro atual."]])]]);}
   const T=(H,R)=>`<table><thead><tr>${H.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${R.map(r=>`<tr>${r.map((c,i)=>`<td ${i&&typeof c==="number"?'style="text-align:right"':""}>${esc(typeof c==="number"&&i===5?c.toLocaleString("pt-BR")+"%":c??"")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   if(x==="sp"){const S=synth(L); doPrint(`<div class="rp">${ph("Relatório sintético")}<h2>Relatório sintético de O.S.</h2><div class="foot">${esc(filterText())} · Situação em ${fmt(REF)}</div><div class="foot">${NOTA_SINT}</div>
     <h3>Por empresa</h3>${T(["Empresa"].concat(S.H.slice(1)),S.emp.concat([S.tot]))}<h3>Por prioridade</h3>${T(["Prioridade"].concat(S.H.slice(1)),S.prio.concat([S.tot]))}<h3>Por GRE</h3>${T(["GRE"].concat(S.H.slice(1)),S.gre.concat([S.tot]))}</div>`);}
@@ -562,8 +566,8 @@ document.addEventListener("click",()=>$("mExp").classList.remove("on"));
 $("mExp").querySelectorAll("button[data-x]").forEach(b=>b.onclick=()=>exp(b.dataset.x));
 
 // ---------- navegação ----------
-const VIEWS=["feed","geral","fila","aprov","nova","fisc","med","planilha","aud","emp","modelo","cfg","usr"];
-const SEMFILTRO=["feed","usr","aprov","nova","emp","modelo","planilha","fisc","med","cfg"];
+const VIEWS=["feed","geral","fila","aprov","nova","fisc","med","fat","planilha","aud","emp","modelo","cfg","usr"];
+const SEMFILTRO=["feed","usr","aprov","nova","emp","modelo","planilha","fisc","med","fat","cfg"];
 const GRUPO_CONF=["fisc","med","planilha","aud","emp","modelo","cfg"];
 function setView(v,arg){view=v; document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.v===v)); $("tConf").classList.toggle("on",GRUPO_CONF.includes(v)); fecharConf(); VIEWS.forEach(x=>$("v-"+x).hidden=v!==x); $("filters").hidden=$("fTog").hidden=$("fres").hidden=SEMFILTRO.includes(v); page=0; render(arg); window.scrollTo(0,0)}
 // trocar de aba pergunta antes se houver formulário preenchido (O.S. ou modelo)
@@ -586,7 +590,7 @@ function posicionarIcones(){ const fim=document.querySelector(".tabs-fim"); if(M
 (MQ_CEL.addEventListener?MQ_CEL.addEventListener("change",posicionarIcones):MQ_CEL.addListener(posicionarIcones)); posicionarIcones();
 new MutationObserver(atualizarConf).observe($("mConf"),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden"]});
 function render(arg){ if(view==="geral") renderGeral(filtered()); else if(view==="aud") renderAud(filtered()); else if(view==="usr") renderUsuarios(CTX);
-  else if(view==="aprov") EMI.renderAprov(); else if(view==="nova") EMI.renderNova(arg); else if(view==="emp") EMI.renderEmpresas(); else if(view==="modelo") EMI.renderModelo(); else if(view==="planilha") EMI.renderPlanilha(); else if(view==="fisc") FIS.render(); else if(view==="med") MED.render(); else if(view==="feed") FEED.render(); else if(view==="cfg") FIS.renderConfig(); else renderFila(); }
+  else if(view==="aprov") EMI.renderAprov(); else if(view==="nova") EMI.renderNova(arg); else if(view==="emp") EMI.renderEmpresas(); else if(view==="modelo") EMI.renderModelo(); else if(view==="planilha") EMI.renderPlanilha(); else if(view==="fisc") FIS.render(); else if(view==="med") MED.render(); else if(view==="fat") MED.renderFat(); else if(view==="feed") FEED.render(); else if(view==="cfg") FIS.renderConfig(); else renderFila(); }
 // abas por perfil: técnico vê tudo menos Usuários; consultivo (diretoria, fiscais) e empresa só consultam
 const GMAP = perfil==="gmap", TEC = perfil==="tec", EQUIPE = GMAP||TEC;
 // administradores (2.13): só eles alteram Planilha, Empresas, Modelo da O.S., Configurações e Usuários; a gerência sem a marca só consulta
@@ -598,7 +602,9 @@ const CONSULTIVO = perfil==="dir";
 // Fiscalização: aba principal para o Consultivo (fiscais, diretoria); para a equipe fica no menu da engrenagem
 if(!CONSULTIVO){ $("mConf").insertBefore(document.querySelector('.tab[data-v="fisc"]'), document.querySelector('#mConf .tab[data-v="aud"]'));
   $("mConf").insertBefore(document.querySelector('.tab[data-v="med"]'), document.querySelector('#mConf .tab[data-v="aud"]')); }
-const ABAS = {fisc:EQUIPE||CONSULTIVO, med:EQUIPE||CONSULTIVO, cfg:GMAP, aud:GMAP, usr:GMAP, aprov:EQUIPE&&EMISSAO, nova:EQUIPE&&EMISSAO, planilha:GMAP&&OBSERVANDO, emp:EQUIPE, modelo:GMAP};
+// Faturamento (2.14): aba principal para a empresa; para a equipe e o consultivo fica no menu da engrenagem, ao lado da Medição
+if(perfil.startsWith("emp:")===false) $("mConf").insertBefore(document.querySelector('.tab[data-v="fat"]'), document.querySelector('#mConf .tab[data-v="aud"]'));
+const ABAS = {fisc:EQUIPE||CONSULTIVO, med:EQUIPE||CONSULTIVO, fat:true, cfg:GMAP, aud:GMAP, usr:GMAP, aprov:EQUIPE&&EMISSAO, nova:EQUIPE&&EMISSAO, planilha:GMAP&&OBSERVANDO, emp:EQUIPE, modelo:GMAP};
 Object.entries(ABAS).forEach(([v,ok])=>document.querySelector(`.tab[data-v="${v}"]`).hidden=!ok);
 document.querySelector('.tab[data-v="usr"]').innerHTML=UI.icone("usuarios"); atualizarConf();
 if(GMAP) contarPendentes(CTX);
