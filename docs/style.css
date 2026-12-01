@@ -689,3 +689,16 @@ tr.tot td{border-top:2px solid var(--line)}
 
 /* 2.15: selo "Em atendimento" */
 .badge.b-atend{background:#E6F0FF;color:#0B4DA2;border:1px solid #B7CFF5}
+/* 2.15: Medição mais compacta (avisos e seções recolhíveis, cartões alinhados) */
+.kpis.fisk{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+details.mavisos>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0}
+details.mavisos>summary::-webkit-details-marker,details.mav>summary::-webkit-details-marker,details.msec>summary::-webkit-details-marker{display:none}
+details.mavisos>summary::before,details.mav>summary::before,details.msec>summary h3::before{content:"▸";display:inline-block;width:14px;color:var(--muted);transition:transform .15s}
+details.mavisos[open]>summary::before,details.mav[open]>summary::before,details.msec[open]>summary h3::before{transform:rotate(90deg)}
+.mavdica{font-weight:400;text-transform:none;letter-spacing:0;font-size:12px}
+details.mav{padding:8px 12px}details.mav>summary{cursor:pointer;list-style:none;margin:0}
+details.mav[open]>summary{margin-bottom:6px}
+details.msec>summary{cursor:pointer;list-style:none}
+details.msec:not([open])>summary{margin-bottom:0}
+details.msec>summary h3 .badge{font-size:11px;vertical-align:middle}
+.mres{font-weight:400;font-size:13px;margin-left:6px}
