@@ -4,6 +4,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.16.0] - 2026-11-30
+
+Só o site muda (sem migração).
+
+### Alterado
+- **Aba Medição mais compacta:**
+  - **Avisos recolhíveis:** o bloco de avisos mostra só a contagem (e quantos são graves) e a lista de títulos; clicar num aviso mostra "O que fazer" e as ações. O bloco inteiro pode ser recolhido.
+  - **Ordem:** a "Medição do mês" vem antes do "Saldo por item".
+  - **Seções recolhíveis:** "Medição do mês" e "Saldo por item" abrem e fecham pelo título; recolhidas, mostram o resumo (declarado e aceito; itens esgotados e acima de 80%). Os botões do título (Exportar, Imprimir, Novo item) continuam funcionando.
+  - O que foi recolhido fica lembrado no navegador.
+  - **Cartões de valores** (contratado, consumido, esgotados e aceito) ocupam a largura toda, alinhados ao bloco de cima (antes sobrava um espaço vazio à direita).
+
 ## [2.15.0] - 2026-11-30
 
 Requer a migração `supabase/migrations/018_em_atendimento.sql` (depois da 017).
