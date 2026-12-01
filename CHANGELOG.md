@@ -4,6 +4,19 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.16.1] - 2026-12-01
+
+Só o site muda (sem migração).
+
+### Adicionado
+- **Faturamento: navegação por mês.** Lista "Mês do atendimento" com todos os meses desde o primeiro atendimento da empresa até o mês atual, cada um com a quantidade de O.S. atendidas, e botões ‹ e › para ir ao mês anterior ou seguinte. As datas continuam editáveis; quando o intervalo não é um mês inteiro, a lista mostra "Período personalizado". Atalhos "Mês atual" e "Últimos 30 dias".
+- **Faturamento: período sem O.S.** Em vez de só mostrar a tabela vazia, informa a data do último atendimento registrado da empresa, com o botão "Ir para <mês>".
+
+### Corrigido
+- **Faturamento:** os controles podiam ficar ligados aos da Fiscalização quando a gerência abria a Fiscalização antes (por exemplo, trocar a empresa no Faturamento não fazia efeito). Os identificadores internos da aba foram separados.
+- **Fiscalização:** quando o mês padrão (mês anterior) não tinha atendimentos, ele não aparecia na lista "Período" e a caixa mostrava outro mês, embora os dados fossem do mês anterior. Agora o mês anterior sempre aparece.
+- **Faturamento:** cartões de valores ocupam a largura toda e o espaçamento entre os blocos ficou uniforme (como na Medição); filtros alinhados no mesmo padrão da Medição.
+
 ## [2.16.0] - 2026-11-30
 
 Só o site muda (sem migração).
