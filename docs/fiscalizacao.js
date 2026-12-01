@@ -66,7 +66,7 @@ window.iniciarFiscalizacao = function (P) {
 
   function render() {
     const { de, ate, A } = dados();
-    const meses = [...new Set(P.todos().filter(o => o.atend).map(o => o.atend.slice(0, 7)))].concat([hoje.slice(0, 7)]);
+    const meses = [...new Set(P.todos().filter(o => o.atend).map(o => o.atend.slice(0, 7)))].concat([hoje.slice(0, 7), mesAnterior()], /^\d{4}-\d{2}$/.test(ST.mes) ? [ST.mes] : []);
     const mesesU = [...new Set(meses)].sort().reverse().slice(0, 24);
     const emps = [...new Set(P.todos().map(o => o.emp).filter(Boolean))].sort((a, b) => (EMPN[a] || a).localeCompare(EMPN[b] || b));
     const gres = [...new Set(P.todos().map(o => o.gre).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));

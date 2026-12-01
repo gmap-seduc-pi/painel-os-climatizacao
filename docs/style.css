@@ -675,15 +675,17 @@ tr.cmpr>td{background:var(--soft);padding:0 10px 14px}
 #cfm .sub ul{margin:6px 0 6px 18px;padding:0}
 
 /* 2.14: Faturamento */
-.fatc{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}.fatc label,.fatc>div{display:flex;flex-direction:column;gap:4px}
-.fatc .fsei{flex:1;min-width:220px}.fatc .fsei input{width:100%}
+.fatc{align-items:flex-end;margin-top:4px}
+.fatc label{flex:1 1 160px}.fatc .fmes{flex:1.6 1 260px}.fatc .fsei{flex:1.6 1 240px}
+.fatc input:disabled{background:var(--graybg,#f4f5f7);color:var(--ink)}
+.fmesn{display:flex;gap:6px;align-items:stretch}.fmesn select{flex:1;min-width:0}.fmesn .btn{padding:6px 12px;font-size:18px;line-height:1;min-width:40px}
 .fata{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}.fata .sp{flex:1}
 .kpi .v.fatv{font-size:22px}
 .fatt tr.fatfora td{color:var(--muted);text-decoration:line-through}.fatt tr.fatfora td:first-child{text-decoration:none}
 .fatt td.num,.fatf td.num,table td.num{text-align:right;white-space:nowrap}
 tr.tot td{border-top:2px solid var(--line)}
 @media print{.rfat .rcab{margin:4px 0 8px}.rfat .rcab td{font-size:10.5px}.rfat td.num{text-align:right}}
-@media (max-width:700px){.fata .sp{display:none}.fatc>label{flex:1 1 45%}}
+@media (max-width:700px){.fata .sp{display:none}.fatc>label{flex:1 1 100%}}
 #v-fat .grid2>*,#v-fat .kpis>*{min-width:0}#v-fat .tbl{overflow-x:auto}
 @media (max-width:700px){#v-fat .kpis{grid-template-columns:1fr 1fr;gap:8px}#v-fat .kpi{padding:10px 12px}#v-fat .kpi .v.fatv{font-size:18px}}
 
@@ -702,3 +704,11 @@ details.msec>summary{cursor:pointer;list-style:none}
 details.msec:not([open])>summary{margin-bottom:0}
 details.msec>summary h3 .badge{font-size:11px;vertical-align:middle}
 .mres{font-weight:400;font-size:13px;margin-left:6px}
+
+/* 2.16: cartões do Faturamento ocupam a largura toda, como na Medição */
+@media (min-width:701px){#v-fat .kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
+.fatvazio .btn{margin-left:8px}
+/* 2.16.1: espaçamento uniforme entre os blocos do Faturamento e da Medição */
+#v-fat>.card,#v-fat>.kpis,#v-fat>.grid2,#v-med>.card,#v-med>details.card,#v-med>.kpis,#v-med>.faixa{margin-top:0;margin-bottom:14px}
+#v-fat>.grid2{gap:14px}#v-fat>.grid2>.card{margin:0}
+.fatc label{justify-content:flex-end}.fatc input,.fatc select{min-height:38px}

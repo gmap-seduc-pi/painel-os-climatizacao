@@ -498,36 +498,52 @@ window.iniciarMedicao = function (P) {
     const D = dadosFat(), T = D.tot;
     const kpi = (r, x, d) => `<div class="kpi"><div class="v fatv">${x}</div><div class="l">${r}</div>${d ? `<div class="h">${d}</div>` : ""}</div>`;
     const tab = (H, R, cls) => `<div class="tbl" style="max-height:none"><table class="nocard ${cls || ""}"><thead><tr>${H.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${R.join("")}</tbody></table></div>`;
+    // 2.16: navegação por mês (mês atual até o primeiro mês com atendimento da empresa) e período personalizado
+    const atEmp = P.todos().filter(o => o.emp === FST.emp && o.status === "Atendida" && o.atend).map(o => o.atend).sort();
+    const nMes = {}; atEmp.forEach(d => { const m = d.slice(0, 7); nMes[m] = (nMes[m] || 0) + 1; });
+    const meses = []; { let m = hoje.slice(0, 7); const ini = (atEmp[0] || hoje).slice(0, 7); for (let k = 0; k < 120 && m >= ini; k++) { meses.push(m); const d = new Date(m + "-15T12:00:00"); d.setMonth(d.getMonth() - 1); m = d.toISOString().slice(0, 7); } }
+    const fimMes = m => { const d = new Date(m + "-15T12:00:00"); d.setMonth(d.getMonth() + 1); d.setDate(0); const f = d.toISOString().slice(0, 10); return f > hoje ? hoje : f; };
+    const mesSel = FST.de.slice(8) === "01" && FST.de.slice(0, 7) === FST.ate.slice(0, 7) && FST.ate === fimMes(FST.de.slice(0, 7)) ? FST.de.slice(0, 7) : "";
+    const rotM = m => MESES[+m.slice(5, 7) - 1] + "/" + m.slice(0, 4) + (m === hoje.slice(0, 7) ? " (parcial)" : "");
+    const iMes = meses.indexOf(mesSel);
     v.innerHTML = `<div class="card fatf"><h3>Faturamento: O.S. atendidas no período</h3>
-      <div class="fatc">
-        ${EMPRESA ? `<div><span class="flt">Empresa</span><b>${esc(EMPN[FST.emp] || FST.emp)}</b></div>` : `<label><span class="flt">Empresa</span><select id="fEmp">${emps.map(e => `<option value="${esc(e)}" ${e === FST.emp ? "selected" : ""}>${esc(EMPN[e] || e)}</option>`).join("")}</select></label>`}
-        <label><span class="flt">Atendidas de</span><input type="date" id="fDe" value="${FST.de}"></label>
-        <label><span class="flt">até</span><input type="date" id="fAte" value="${FST.ate}"></label>
-        <label class="fsei"><span class="flt">Processo SEI do pagamento <small class="mun">opcional, sai no cabeçalho</small></span><input id="fSei" maxlength="40" placeholder="Ex.: 00011.012345/2026-11" value="${esc(FST.sei)}"></label>
+      <div class="fisf fatc">
+        ${EMPRESA ? `<label>Empresa<input value="${esc(EMPN[FST.emp] || FST.emp)}" disabled></label>` : `<label>Empresa<select id="ftEmp">${emps.map(e => `<option value="${esc(e)}" ${e === FST.emp ? "selected" : ""}>${esc(EMPN[e] || e)}</option>`).join("")}</select></label>`}
+        <label class="fmes">Mês do atendimento<span class="fmesn"><button type="button" class="btn" id="ftMesAnt" title="Mês anterior" aria-label="Mês anterior" ${iMes === meses.length - 1 || (!mesSel && false) ? "disabled" : ""}>‹</button>
+          <select id="ftMes">${mesSel ? "" : '<option value="" selected>Período personalizado</option>'}${meses.map(m => `<option value="${m}" ${m === mesSel ? "selected" : ""}>${rotM(m)} · ${nf(nMes[m] || 0)} O.S.</option>`).join("")}</select>
+          <button type="button" class="btn" id="ftMesProx" title="Mês seguinte" aria-label="Mês seguinte" ${iMes === 0 ? "disabled" : ""}>›</button></span></label>
+        <label>Atendidas de<input type="date" id="ftDe" value="${FST.de}"></label>
+        <label>até<input type="date" id="ftAte" value="${FST.ate}"></label>
+        <label class="fsei">Processo SEI do pagamento (opcional)<input id="ftSei" maxlength="40" placeholder="Ex.: 00011.012345/2026-11" value="${esc(FST.sei)}"></label>
       </div>
-      <div class="fata"><button class="btn" data-p="ant">Mês anterior</button><button class="btn" data-p="atual">Mês atual</button><button class="btn" data-p="30">Últimos 30 dias</button>
-        <span class="sp"></span><button class="btn" id="fXlsF" ${D.dentro.length ? "" : "disabled"}>Exportar Excel</button><button class="btn pri" id="fPrt" ${D.dentro.length ? "" : "disabled"}>Imprimir / PDF</button></div>
+      <div class="fata"><button class="btn" data-p="atual">Mês atual</button><button class="btn" data-p="30">Últimos 30 dias</button>
+        <span class="sp"></span><button class="btn" id="ftXlsF" ${D.dentro.length ? "" : "disabled"}>Exportar Excel</button><button class="btn pri" id="ftPrt" ${D.dentro.length ? "" : "disabled"}>Imprimir / PDF</button></div>
       <div class="faixa info">${NOTA_FAT}</div></div>
     <div class="kpis">${kpi("O.S. no relatório", nf(D.dentro.length), D.fora.length ? `${nf(D.fora.length)} desmarcada(s), fora do resumo` : `de ${nf(D.todas.length)} atendida(s) no período`)}${kpi("Valor total", brl(T.v))}${kpi("Serviços", brl(T.s))}${kpi("Peças", brl(T.p))}${T.a ? kpi("Sem contrato (valor da nota)", brl(T.a)) : ""}</div>
     ${D.pend.length ? `<div class="card"><h3>Pendências que podem atrasar o pagamento (${nf(D.pend.length)})</h3>${tab(["Nº O.S.", "Escola", "Atendida em", "Pendência"], D.pend.map(r => `<tr class="r" data-id="${r.o.id}"><td><b>${esc(r.o.os)}</b></td><td>${esc(tc(r.o.escola || ""))}</td><td>${fmt(r.o.atend)}</td><td>${esc(r.pend.join("; "))}</td></tr>`))}</div>` : ""}
     <div class="card"><h3>Resumo por item</h3>${D.porItem.length ? tab(["Grupo", "Item", "Faixa (BTU)", "Quantidade", "Valor unitário", "Valor total"], D.porItem.map(t => `<tr><td>${esc(t.it.grupo)}</td><td>${esc(t.it.tipo)}</td><td>${esc(t.it.faixa)}</td><td class="num">${nf(t.qtd)}</td><td class="num">${t.pus.size === 1 ? brl([...t.pus][0]) : t.pus.size ? "varia no período" : "sem preço"}</td><td class="num">${brl(t.valor)}</td></tr>`).concat([`<tr class="tot"><td colspan="5"><b>Total dos itens</b></td><td class="num"><b>${brl(T.s + T.p)}</b></td></tr>`])) : '<p class="mun">Nenhum item do contrato informado nas O.S. do relatório.</p>'}</div>
     ${!D.dentro.length ? "" : `<div class="grid2"><div class="card"><h3>Por GRE</h3>${tab(["GRE", "O.S.", "Valor"], D.porGre.map(g => `<tr><td>${esc(g.k)}</td><td class="num">${nf(g.n)}</td><td class="num">${brl(g.v)}</td></tr>`))}</div>
       <div class="card"><h3>Por município</h3>${tab(["Município", "O.S.", "Valor"], D.porMun.map(g => `<tr><td>${esc(tc(g.k))}</td><td class="num">${nf(g.n)}</td><td class="num">${brl(g.v)}</td></tr>`))}</div></div>`}
-    <div class="card"><div class="fish"><h3>O.S. atendidas no período (${nf(D.todas.length)})</h3><div class="acoes">${D.todas.length ? `<button class="btn" id="fTodas">Marcar todas</button>` : ""}</div></div>
+    <div class="card"><div class="fish"><h3>O.S. atendidas no período (${nf(D.todas.length)})</h3><div class="acoes">${D.todas.length ? `<button class="btn" id="ftTodas">Marcar todas</button>` : ""}</div></div>
       <p class="mun">Desmarque as O.S. que não vão entrar nesta solicitação de pagamento. A escolha fica guardada neste navegador.</p>
-      ${D.todas.length ? tab(["Incluir", "Nº O.S.", "Escola", "GRE", "Município", "Atendida em", "Itens", "Valor", "Pendência"], D.todas.map(r => { const f = FST.fora.has(String(r.o.id));
-        return `<tr class="r${f ? " fatfora" : ""}" data-id="${r.o.id}"><td><input type="checkbox" class="fInc" data-inc="${r.o.id}" ${f ? "" : "checked"} aria-label="Incluir a O.S. ${esc(r.o.os)} no relatório"></td><td><b>${esc(r.o.os)}</b></td><td><div class="esc">${esc(tc(r.o.escola || ""))}</div></td><td>${esc(r.o.gre || "")}</td><td>${esc(tc(r.o.mun || ""))}</td><td>${fmt(r.o.atend)}</td><td>${r.L.length ? esc(resumoItens(r.o)) : r.avulso != null ? "Valor da nota (sem contrato)" : ""}</td><td class="num">${brl(r.total)}</td><td>${r.pend.length ? `<span class="badge b-warn" title="${esc(r.pend.join("; "))}">${r.pend.length === 1 ? esc(r.pend[0]) : nf(r.pend.length) + " pendências"}</span>` : ""}</td></tr>`; }), "fatt") : '<p class="mun">Nenhuma O.S. atendida neste período.</p>'}</div>`;
+      ${!D.todas.length ? (() => { const ult = atEmp.length ? atEmp[atEmp.length - 1] : null; return `<div class="faixa info fatvazio">Nenhuma O.S. atendida neste período. ${ult ? `O último atendimento registrado ${EMPRESA ? "da sua empresa" : "da " + esc(EMPN[FST.emp] || FST.emp)} foi em <b>${fmt(ult)}</b>. <button class="btn" id="ftUlt" data-m="${ult.slice(0, 7)}">Ir para ${rotM(ult.slice(0, 7))}</button>` : "Ainda não há atendimento registrado para esta empresa."}</div>`; })() : ""}${D.todas.length ? tab(["Incluir", "Nº O.S.", "Escola", "GRE", "Município", "Atendida em", "Itens", "Valor", "Pendência"], D.todas.map(r => { const f = FST.fora.has(String(r.o.id));
+        return `<tr class="r${f ? " fatfora" : ""}" data-id="${r.o.id}"><td><input type="checkbox" class="fInc" data-inc="${r.o.id}" ${f ? "" : "checked"} aria-label="Incluir a O.S. ${esc(r.o.os)} no relatório"></td><td><b>${esc(r.o.os)}</b></td><td><div class="esc">${esc(tc(r.o.escola || ""))}</div></td><td>${esc(r.o.gre || "")}</td><td>${esc(tc(r.o.mun || ""))}</td><td>${fmt(r.o.atend)}</td><td>${r.L.length ? esc(resumoItens(r.o)) : r.avulso != null ? "Valor da nota (sem contrato)" : ""}</td><td class="num">${brl(r.total)}</td><td>${r.pend.length ? `<span class="badge b-warn" title="${esc(r.pend.join("; "))}">${r.pend.length === 1 ? esc(r.pend[0]) : nf(r.pend.length) + " pendências"}</span>` : ""}</td></tr>`; }), "fatt") : ""}</div>`;
     const re = () => renderFat();
-    if ($("fEmp")) $("fEmp").onchange = e => { FST.emp = e.target.value; lerFat(); re(); };
-    $("fDe").onchange = e => { if (e.target.value) { FST.de = e.target.value; if (FST.ate < FST.de) FST.ate = FST.de; re(); } };
-    $("fAte").onchange = e => { if (e.target.value) { FST.ate = e.target.value; if (FST.de > FST.ate) FST.de = FST.ate; re(); } };
-    $("fSei").onchange = e => { FST.sei = e.target.value.trim(); gravarFat(); };
+    if ($("ftEmp")) $("ftEmp").onchange = e => { FST.emp = e.target.value; lerFat(); re(); };
+    $("ftDe").onchange = e => { if (e.target.value) { FST.de = e.target.value; if (FST.ate < FST.de) FST.ate = FST.de; re(); } };
+    $("ftAte").onchange = e => { if (e.target.value) { FST.ate = e.target.value; if (FST.de > FST.ate) FST.de = FST.ate; re(); } };
+    $("ftSei").onchange = e => { FST.sei = e.target.value.trim(); gravarFat(); };
     v.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { [FST.de, FST.ate] = b.dataset.p === "ant" ? mesAnt() : b.dataset.p === "atual" ? mesAtual() : dias30(); re(); });
+    const irMes = m => { if (!m) return; FST.de = m + "-01"; FST.ate = fimMes(m); re(); };
+    $("ftMes").onchange = e => irMes(e.target.value);
+    $("ftMesAnt").onclick = () => irMes(mesSel ? meses[iMes + 1] : (meses.find(m => m < FST.de.slice(0, 7)) || FST.de.slice(0, 7)));
+    $("ftMesProx").onclick = () => irMes(mesSel ? meses[iMes - 1] : (meses.slice().reverse().find(m => m > FST.ate.slice(0, 7)) || FST.ate.slice(0, 7)));
+    if ($("ftUlt")) $("ftUlt").onclick = () => irMes($("ftUlt").dataset.m);
     v.querySelectorAll(".fInc").forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => { const id = c.dataset.inc; c.checked ? FST.fora.delete(id) : FST.fora.add(id); gravarFat(); re(); }; });
-    if ($("fTodas")) $("fTodas").onclick = () => { D.todas.forEach(r => FST.fora.delete(String(r.o.id))); gravarFat(); re(); };
+    if ($("ftTodas")) $("ftTodas").onclick = () => { D.todas.forEach(r => FST.fora.delete(String(r.o.id))); gravarFat(); re(); };
     v.querySelectorAll("tr.r").forEach(tr => tr.onclick = e => { if (e.target.closest("input")) return; const o = P.find(tr.dataset.id); if (o) P.openDet(o.id); });
-    if ($("fXlsF")) $("fXlsF").onclick = () => exportarFat(dadosFat());
-    if ($("fPrt")) $("fPrt").onclick = () => imprimirFat(dadosFat());
+    if ($("ftXlsF")) $("ftXlsF").onclick = () => exportarFat(dadosFat());
+    if ($("ftPrt")) $("ftPrt").onclick = () => imprimirFat(dadosFat());
   }
   const cabFat = (D, titulo) => [[titulo], ["Empresa", EMPN[FST.emp] || FST.emp], ["Contrato", D.ct ? D.ct.numero : "sem contrato cadastrado"], ["Período (data do atendimento)", fmt(FST.de) + " a " + fmt(FST.ate)],
     ["Processo SEI do pagamento", FST.sei || "não informado"], ["Gerado em", new Date().toLocaleString("pt-BR") + " por " + (CTX.nome || "")], [NOTA_FAT], []];
