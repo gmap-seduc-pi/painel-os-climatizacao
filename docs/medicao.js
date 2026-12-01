@@ -244,10 +244,10 @@ window.iniciarMedicao = function (P) {
     const AL = alertas();
     const topo = `<div class="card"><h3>Medição dos contratos</h3>
       <div class="d">Saldo de cada item no período de vigência (contratado, consumo anterior à implantação, aceito pelo fiscal e declarado a conferir) e o valor medido no mês, pela data do atendimento. Os itens são exigidos nos atendimentos a partir de <b>${fmt(medDesde())}</b>${GMAP ? " (altere em Configurações)" : ""}.</div>
-      ${AL.length ? `<div class="mavisos"><div class="mavt">${plural(AL.filter(a => !a.ciente).length, "aviso", "avisos")}${AL.some(a => a.ciente) ? ` <span class="mun">(${plural(AL.filter(a => a.ciente).length, "marcado", "marcados")} como ciente)</span>` : ""}</div>${AL.map((a, i) => `<div class="mav ${a.grave ? "bad" : "warn"}${a.ciente ? " ciente" : ""}">
-        <div class="mavh"><b>${esc(a.titulo)}</b>${a.ciente ? ' <span class="badge b-gray">ciente</span>' : ""}</div>
+      ${AL.length ? `<details class="mavisos" data-sec="avisos" ${secAberta("avisos", true) ? "open" : ""}><summary class="mavt">${plural(AL.filter(a => !a.ciente).length, "aviso", "avisos")}${AL.some(a => a.grave && !a.ciente) ? ` <span class="badge b-bad">${plural(AL.filter(a => a.grave && !a.ciente).length, "grave", "graves")}</span>` : ""}${AL.some(a => a.ciente) ? ` <span class="mun">(${plural(AL.filter(a => a.ciente).length, "marcado", "marcados")} como ciente)</span>` : ""} <span class="mun mavdica">clique para ${secAberta("avisos", true) ? "recolher" : "ver"}</span></summary>${AL.map((a, i) => `<details class="mav ${a.grave ? "bad" : "warn"}${a.ciente ? " ciente" : ""}">
+        <summary class="mavh"><b>${esc(a.titulo)}</b>${a.ciente ? ' <span class="badge b-gray">ciente</span>' : ""}</summary>
         <div class="mavf"><b>O que fazer:</b> ${esc(a.fazer)}</div>
-        <div class="acoes"><button class="btn" data-mav="${i}">${esc(a.acao)}</button>${a.ciente ? "" : `<button class="btn" data-mok="${i}" title="Tira do contador; o aviso continua aqui enquanto a situação existir">Ciente</button>`}</div></div>`).join("")}</div>` : ""}
+        <div class="acoes"><button class="btn" data-mav="${i}">${esc(a.acao)}</button>${a.ciente ? "" : `<button class="btn" data-mok="${i}" title="Tira do contador; o aviso continua aqui enquanto a situação existir">Ciente</button>`}</div></details>`).join("")}</details>` : ""}
       <div class="fisf"><label>Empresa<select id="mEmp">${opEmp}</select></label><span id="mFilt"></span></div></div>`;
     if (!ST.emp) { $("v-med").innerHTML = topo + `<div class="card"><div class="empty">Nenhum contrato cadastrado para as empresas que você acompanha.</div></div>`; ligarTopo(); return; }
     if (!temContrato(ST.emp) && !contratosDa(ST.emp).length) return renderSemContrato(topo);
@@ -281,18 +281,7 @@ window.iniciarMedicao = function (P) {
         <div class="kpi ${esg ? "bad" : a80 ? "warn" : ""}"><div class="v">${nf(esg)}<small> / ${nf(a80)}</small></div><div class="l">Itens esgotados / acima de 80%</div><div class="h">o sistema só avisa; o registro continua</div></div>
         <div class="kpi ok"><div class="v mval">${brl(totAc)}</div><div class="l">Aceito em ${ST.mes === "todo" ? "todo o período" : rotMes(ST.mes).replace(" (parcial)", "")}</div><div class="h">${aConf.length ? brl(totDecl - linhasM.filter(r => r.v.conferido).reduce((s, r) => s + r.v.decl, 0)) + " a conferir em " + plural(aConf.length, "O.S.", "O.S.") : "tudo conferido"}</div></div>
       </div>
-      ${semInf ? `<div class="faixa warn"><b>Consumo anterior à implantação não informado em ${plural(semInf, "item", "itens")}.</b> Até ser preenchido (pela GMAP, com o documento SEI dos pagamentos já feitos no período), o saldo aparece maior do que é.</div>` : ""}
-      <div class="card"><div class="fish"><h3>Saldo por item (${nf(vis.length)})</h3><div class="acoes"><button class="btn" id="mXlsS">Exportar Excel</button>${pode ? '<button class="btn" id="mNovoItem">+ Novo item</button>' : ""}</div></div>
-        <div class="d">Usado = consumo anterior + aceito pelo fiscal + declarado ainda a conferir. O que passar do contratado continua registrado, para eventual pagamento indenizatório.</div>
-        <div class="fchips">${[["todos", "Todos"], ["serv", "Serviços"], ["pec", "Peças"], ["80", "A partir de 80%"]].concat(S.some(x => x.cont && x.saldo <= 0) ? [["esg", "Esgotados"]] : []).concat(S.some(x => !x.it.ativo) ? [["inativos", "Desativados"]] : []).map(([k, t]) => `<button type="button" class="fchip ${ST.ver === k ? "on" : ""}" data-mver="${k}">${t}</button>`).join("")}</div>
-        <div class="tbl" style="max-height:none"><table class="mst"><thead><tr><th>Item</th><th class="n">Valor unit.</th><th class="n">Contratado</th><th class="n">Anterior</th><th class="n">Aceito</th><th class="n">A conferir</th><th class="n">Saldo</th><th>Uso</th>${pode ? "<th></th>" : ""}</tr></thead><tbody>${
-          vis.map(x => `<tr${x.it.ativo ? "" : ' class="inat"'}><td><b>${esc(codigo(x.it, c.empresa))}</b> ${esc(nomeItem(x.it))}${x.it.ativo ? "" : ' <span class="badge b-gray">desativado</span>'}</td>
-            <td class="n">${brl(x.pu)}</td><td class="n">${nf(x.cont)}</td>
-            <td class="n">${x.inf ? nf(x.ant) : '<span class="mun" title="Consumo anterior não informado">n/i</span>'}</td><td class="n">${nf(x.ac)}</td><td class="n">${nf(x.pend)}</td>
-            <td class="n ${x.saldo < 0 ? "txbad" : ""}"><b>${nf(x.saldo)}</b>${x.saldo < 0 ? '<div class="mun txbad">acima do contratado</div>' : ""}</td><td>${barra(x)}</td>
-            ${pode ? `<td><div class="acoes macoes"><button class="btn" data-mq="${x.it.id}" title="Quantidade contratada e consumo anterior">Qtd.</button><button class="btn" data-mp="${x.it.id}" title="Preço e versões">Preço</button><button class="btn" data-mi="${x.it.id}" title="Dados do item">Item</button></div></td>` : ""}</tr>`).join("")}
-        </tbody></table></div></div>
-      <div class="card"><div class="fish"><h3>Medição de ${esc(rotMes(ST.mes))} (${plural(linhasM.length, "O.S.", "O.S.")})</h3><div class="acoes"><button class="btn" id="mXlsM" ${linhasM.length ? "" : "disabled"}>Exportar Excel</button><button class="btn" id="mPrt" ${linhasM.length ? "" : "disabled"}>Imprimir</button></div></div>
+      <details class="card msec" data-sec="medicao" ${secAberta("medicao", true) ? "open" : ""}><summary class="fish"><h3>Medição de ${esc(rotMes(ST.mes))} (${plural(linhasM.length, "O.S.", "O.S.")})${linhasM.length ? ` <span class="mun mres">declarado ${brl(totDecl)} · aceito ${brl(totAc)}</span>` : ""}</h3><div class="acoes"><button class="btn" id="mXlsM" ${linhasM.length ? "" : "disabled"}>Exportar Excel</button><button class="btn" id="mPrt" ${linhasM.length ? "" : "disabled"}>Imprimir</button></div></summary>
         <div class="d">O.S. atendidas no mês, com os itens declarados pela empresa e o valor aceito na conferência. A conferência e as glosas são feitas na aba Fiscalização.</div>
         ${semItens.length ? `<div class="faixa warn"><b>${plural(semItens.length, "O.S. atendida sem itens", "O.S. atendidas sem itens")}</b> (exigidos desde ${fmt(medDesde())}): ${semItens.slice(0, 12).map(r => esc(r.o.os)).join(", ")}${semItens.length > 12 ? "…" : ""}</div>` : ""}
         ${linhasM.length ? `<div class="tbl" style="max-height:none"><table class="mmt"><thead><tr><th>Nº O.S.</th><th>Escola</th><th>Atendida em</th><th>Itens</th><th class="n">Declarado</th><th class="n">Aceito</th><th>Conferência</th></tr></thead><tbody>${
@@ -301,7 +290,18 @@ window.iniciarMedicao = function (P) {
             <td class="n">${r.v.n ? brl(r.v.decl) : ""}</td><td class="n">${r.v.aceito != null ? brl(r.v.aceito) : r.v.n ? '<span class="mun">a conferir</span>' : ""}</td>
             <td>${r.c && r.c.situacao !== "pendente" ? `<span class="badge ${{ conferida: "b-ok", ressalva: "b-warn", glosada: "b-bad" }[r.c.situacao]}">${{ conferida: "Conferida", ressalva: "Com ressalva", glosada: "Glosada" }[r.c.situacao]}</span>` : '<span class="badge b-gray">A conferir</span>'}</td></tr>`).join("")}
         </tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="n"><b>${brl(totDecl)}</b></td><td class="n"><b>${brl(totAc)}</b></td><td></td></tr></tfoot></table></div>` : '<div class="empty">Nenhuma O.S. atendida neste mês.</div>'}
-      </div>
+      </details>
+      <details class="card msec" data-sec="saldo" ${secAberta("saldo", true) ? "open" : ""}><summary class="fish"><h3>Saldo por item (${nf(vis.length)})${esg ? ` <span class="badge b-bad">${plural(esg, "esgotado", "esgotados")}</span>` : ""}${a80 ? ` <span class="badge b-warn">${nf(a80)} acima de 80%</span>` : ""}</h3><div class="acoes"><button class="btn" id="mXlsS">Exportar Excel</button>${pode ? '<button class="btn" id="mNovoItem">+ Novo item</button>' : ""}</div></summary>
+      ${semInf ? `<div class="faixa warn"><b>Consumo anterior à implantação não informado em ${plural(semInf, "item", "itens")}.</b> Até ser preenchido (pela GMAP, com o documento SEI dos pagamentos já feitos no período), o saldo aparece maior do que é.</div>` : ""}
+        <div class="d">Usado = consumo anterior + aceito pelo fiscal + declarado ainda a conferir. O que passar do contratado continua registrado, para eventual pagamento indenizatório.</div>
+        <div class="fchips">${[["todos", "Todos"], ["serv", "Serviços"], ["pec", "Peças"], ["80", "A partir de 80%"]].concat(S.some(x => x.cont && x.saldo <= 0) ? [["esg", "Esgotados"]] : []).concat(S.some(x => !x.it.ativo) ? [["inativos", "Desativados"]] : []).map(([k, t]) => `<button type="button" class="fchip ${ST.ver === k ? "on" : ""}" data-mver="${k}">${t}</button>`).join("")}</div>
+        <div class="tbl" style="max-height:none"><table class="mst"><thead><tr><th>Item</th><th class="n">Valor unit.</th><th class="n">Contratado</th><th class="n">Anterior</th><th class="n">Aceito</th><th class="n">A conferir</th><th class="n">Saldo</th><th>Uso</th>${pode ? "<th></th>" : ""}</tr></thead><tbody>${
+          vis.map(x => `<tr${x.it.ativo ? "" : ' class="inat"'}><td><b>${esc(codigo(x.it, c.empresa))}</b> ${esc(nomeItem(x.it))}${x.it.ativo ? "" : ' <span class="badge b-gray">desativado</span>'}</td>
+            <td class="n">${brl(x.pu)}</td><td class="n">${nf(x.cont)}</td>
+            <td class="n">${x.inf ? nf(x.ant) : '<span class="mun" title="Consumo anterior não informado">n/i</span>'}</td><td class="n">${nf(x.ac)}</td><td class="n">${nf(x.pend)}</td>
+            <td class="n ${x.saldo < 0 ? "txbad" : ""}"><b>${nf(x.saldo)}</b>${x.saldo < 0 ? '<div class="mun txbad">acima do contratado</div>' : ""}</td><td>${barra(x)}</td>
+            ${pode ? `<td><div class="acoes macoes"><button class="btn" data-mq="${x.it.id}" title="Quantidade contratada e consumo anterior">Qtd.</button><button class="btn" data-mp="${x.it.id}" title="Preço e versões">Preço</button><button class="btn" data-mi="${x.it.id}" title="Dados do item">Item</button></div></td>` : ""}</tr>`).join("")}
+        </tbody></table></div></details>
       ${blocoContrato(c, ps, pode)}`;
     ligarTopo(); ligarContrato(c, pode);
     $("mPer").onchange = e => { ST.per = e.target.value; ST.mes = ""; render(); };
@@ -317,7 +317,16 @@ window.iniciarMedicao = function (P) {
     if ($("mXlsM")) $("mXlsM").onclick = () => exportarMes(c, p, rotMes(ST.mes), linhasM);
     if ($("mPrt")) $("mPrt").onclick = () => imprimirMes(c, p, rotMes(ST.mes), linhasM, totDecl, totAc);
   }
+  // 2.15: seções recolhíveis da Medição (avisos, medição do mês e saldo); a escolha fica no navegador
+  const secAberta = (id, padrao) => { try { const v = localStorage.getItem("med-sec-" + id); return v == null ? padrao : v === "1"; } catch (e) { return padrao; } };
+  function ligarSecoes() {
+    document.querySelectorAll("#v-med details[data-sec]").forEach(d => {
+      d.addEventListener("toggle", () => { try { localStorage.setItem("med-sec-" + d.dataset.sec, d.open ? "1" : "0"); } catch (e) {} const dc = d.querySelector(":scope > summary .mavdica"); if (dc) dc.textContent = "clique para " + (d.open ? "recolher" : "ver"); });
+      const sm = d.querySelector(":scope > summary"); if (sm) sm.addEventListener("click", e => { if (e.target.closest("button, select, a, input")) e.preventDefault(); });
+    });
+  }
   function ligarTopo() {
+    ligarSecoes();
     if ($("mEmp")) $("mEmp").onchange = e => { ST.emp = e.target.value; ST.per = ""; ST.mes = ""; ST.ver = "todos"; render(); };
     const AL = alertas();
     document.querySelectorAll("#v-med [data-mok]").forEach(b => b.onclick = () => { marcarCiente(AL[+b.dataset.mok].k); P.contarMed(); render(); });
