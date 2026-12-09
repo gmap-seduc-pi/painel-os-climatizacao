@@ -615,6 +615,12 @@ body.saindo .wrap,body.saindo .top{opacity:.55;pointer-events:none;transition:op
 .vmot{font-size:12.5px;color:var(--ink)}
 #audlist td .btn{white-space:nowrap}
 tr.par{cursor:pointer}
+tr.bk{cursor:pointer}tr.bk.on>td{background:var(--soft)}
+.cmpref{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
+.cmpref .btn{padding:4px 10px;font-size:12.5px}.cmpref .btn.on{background:var(--soft);color:var(--brand);font-weight:700;border-color:var(--brand)}
+.cmp .faixa.mini{margin:0 0 8px}
+#audlist .cmpb .btn{white-space:normal;text-align:center}.cmpb.top{margin:0 0 10px}
+.cmpb .btn.no.sug{background:var(--bad);color:#fff;border-color:var(--bad)}
 tr.par.on>td{background:var(--soft)}
 tr.cmpr>td{background:var(--soft);padding:0 10px 14px}
 .cmp{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
@@ -712,3 +718,35 @@ details.msec>summary h3 .badge{font-size:11px;vertical-align:middle}
 #v-fat>.card,#v-fat>.kpis,#v-fat>.grid2,#v-med>.card,#v-med>details.card,#v-med>.kpis,#v-med>.faixa{margin-top:0;margin-bottom:14px}
 #v-fat>.grid2{gap:14px}#v-fat>.grid2>.card{margin:0}
 .fatc label{justify-content:flex-end}.fatc input,.fatc select{min-height:38px}
+/* 2.17: "Como funciona" recolhível e conferência no Feed do Consultivo */
+details.ajuda{padding:10px 14px}
+details.ajuda>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}
+details.ajuda>summary::-webkit-details-marker{display:none}
+.ajq{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--soft);color:var(--brand);font-weight:700;font-size:13px;flex:none}
+.ajs{margin-left:auto;color:var(--brand);font-size:12.5px}
+.ajc{font-size:13.5px;line-height:1.5;margin-top:8px}.ajc ol,.ajc ul{margin:4px 0 6px;padding-left:20px}.ajc li{margin:3px 0}.ajc p{margin:6px 0 0}
+#v-fisc>.card,#v-fisc>details.card{margin-top:0;margin-bottom:14px}
+.fdcl{display:grid;gap:6px;margin-top:8px}
+.fdcm{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.fdcm span{min-width:130px}.fdcm b{flex:1}
+.fdconf{margin-bottom:14px}
+
+/* 2.17: cartões da Auditoria como indicadores: número em destaque, faixa de cor pela gravidade, mais graves primeiro */
+.audg{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.audleg{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--muted);margin-bottom:2px}
+.audleg span{display:inline-flex;align-items:center;gap:6px}.audleg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.audg .ac{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:92px;padding:12px 14px 12px 18px;border-radius:10px;overflow:hidden;transition:box-shadow .15s,border-color .15s}
+.audg .ac::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--line)}
+.audg .ac.r::before,.audleg i.r{background:var(--bad)}.audg .ac.y::before,.audleg i.y{background:#E0A100}.audg .ac.g::before,.audleg i.g{background:var(--ok)}
+.audg .ac:hover{box-shadow:0 2px 8px rgba(16,24,40,.08)}
+.audg .ac.on{background:var(--soft);border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.audg .ac .v{font-size:28px;font-weight:800;line-height:1;letter-spacing:-.5px}
+.audg .ac .v .acu{font-size:12px;font-weight:600;letter-spacing:0;margin-left:2px}
+.audg .ac .t{font-size:13px;font-weight:600;line-height:1.3;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.audg .ac .x{display:none}
+.audg .ac .acv{border:0;padding:0;margin:-4px 0 0;font-size:11.5px}
+.audg .ac.zero .v{color:var(--gray)}.audg .ac.zero:not(.on){background:#FAFBFC}.audg .ac.zero .t{color:var(--muted)}
+#v-aud>.card,#v-aud>#audEnt,#v-aud>.grid2{margin-top:0;margin-bottom:14px}
+@media (max-width:1100px){.audg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.audg{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.audg .ac{min-height:80px;padding:10px 10px 10px 14px}.audg .ac .v{font-size:24px}.audg .ac .t{font-size:12.5px}}
+.audg .ac.warn::before{background:#E0A100}.audg .ac.info::before{background:var(--brand)}.audg .ac.info .v{color:var(--brand)}

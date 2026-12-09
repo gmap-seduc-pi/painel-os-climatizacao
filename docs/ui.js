@@ -48,6 +48,17 @@
     d.onclick = e => { const ok = ini && e.target === d; ini = false; if (ok) fn(); };
   }
 
+  /** Bloco "Como funciona" recolhível; aberto ou fechado fica lembrado neste navegador. */
+  function ajuda(id, titulo, html, padrao) {
+    let ab = !!padrao; try { const v = localStorage.getItem("ajuda-" + id); if (v != null) ab = v === "1"; } catch (e) {}
+    return `<details class="card ajuda" data-ajuda="${esc(id)}" ${ab ? "open" : ""}><summary><span class="ajq" aria-hidden="true">?</span><b>${esc(titulo)}</b><small class="ajs">${ab ? "Recolher" : "Mostrar"}</small></summary><div class="ajc">${html}</div></details>`;
+  }
+  function ligarAjuda(root) {
+    (root || document).querySelectorAll("details.ajuda").forEach(d => d.ontoggle = () => {
+      try { localStorage.setItem("ajuda-" + d.dataset.ajuda, d.open ? "1" : "0"); } catch (e) {}
+      const s = d.querySelector(".ajs"); if (s) s.textContent = d.open ? "Recolher" : "Mostrar"; });
+  }
+
   /** Escolha entre várias opções (ex.: manter rascunho, descartar). Resolve o id do botão clicado ou null. */
   function escolher({ titulo, texto, opcoes }) {
     return new Promise(res => {
@@ -288,5 +299,5 @@
   const seloAtend = (o, hoje) => !emAtend(o) ? "" : prevVencida(o, hoje)
     ? `<span class="badge b-bad" title="Marcada em atendimento por ${esc(o.em_atend_nome || "")}; a previsão passou">Previsão vencida ${o.em_atend_previsao.split("-").reverse().slice(0, 2).join("/")}</span>`
     : `<span class="badge b-atend" title="Marcada em atendimento por ${esc(o.em_atend_nome || "")}">Em atendimento · prev. ${o.em_atend_previsao.split("-").reverse().slice(0, 2).join("/")}</span>`;
-  window.UI = { fundoFecha, emAtend, prevVencida, seloAtend, TIPO_CT, faixaLeitura, somenteLeitura, rotStatus, txtSol, txtAmb, nomeAmb, tabelaSol, ordFaixa, SERV_G, SERV_GN, aoEnviar, confirmar, escolher, alerta, icone, botaoIcone, esc, campoAnexo, ligarAnexo, valorAnexo, pdfDoAnexo, fotosParaPdf, zip };
+  window.UI = { ajuda, ligarAjuda, fundoFecha, emAtend, prevVencida, seloAtend, TIPO_CT, faixaLeitura, somenteLeitura, rotStatus, txtSol, txtAmb, nomeAmb, tabelaSol, ordFaixa, SERV_G, SERV_GN, aoEnviar, confirmar, escolher, alerta, icone, botaoIcone, esc, campoAnexo, ligarAnexo, valorAnexo, pdfDoAnexo, fotosParaPdf, zip };
 })();
