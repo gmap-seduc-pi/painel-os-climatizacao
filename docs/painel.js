@@ -83,7 +83,13 @@ const FD = [
   {k:"prio",n:"Prioridade",opts:()=>PRIOS.map(p=>[p,p])},
   {k:"serv",n:"Tipo de serviço",opts:()=>SERV.map(s=>[s,SERVN[s]])},
   {k:"atend",n:"Em atendimento",opts:()=>[["sim","Marcadas em atendimento"],["vencida","Previsão vencida"],["nao","Em aberto, sem marcação"]]},
+  {k:"vista",n:"Ciência da empresa",opts:()=>perfil.startsWith("emp:")?[["nova","Novas (ninguém da empresa abriu)"]]:[["nao","A empresa ainda não abriu"],["sim","A empresa já abriu"]]},
 ];
+// 2.18 (migração 019): ciência da empresa. Vale para as O.S. emitidas a partir de vista_desde.
+const VDESDE=()=>{ const v=(CTX.config||{}).vista_desde; return v?String(v).slice(0,10):null; };
+const cienciaConta=o=>!!VDESDE()&&!!o.criada&&String(o.criada).slice(0,10)>=VDESDE()&&!PRE.includes(o.status);
+const naoAberta=o=>cienciaConta(o)&&!o.vista_empresa_em;
+const novaEmp=o=>perfil.startsWith("emp:")&&naoAberta(o)&&OPEN.includes(o.status);
 // no celular, rótulos longos dos gráficos viram duas ou três linhas em vez de serem cortados
 function quebrarRotulo(t){ t=String(t||""); if(innerWidth>700||t.length<=16) return t; const L=[]; let l="";
   for(const p of t.split(" ")){ if((l+" "+p).trim().length>16&&l){L.push(l);l=p}else l=(l+" "+p).trim(); } if(l)L.push(l); return L.slice(0,3); }
@@ -122,6 +128,9 @@ function filtered(){
     if(FV.atend==="sim" && !UI.emAtend(o)) return false;
     if(FV.atend==="vencida" && !UI.prevVencida(o,REF)) return false;
     if(FV.atend==="nao" && (o.status!=="Emitida" || UI.emAtend(o))) return false;
+    if(FV.vista==="nova" && !novaEmp(o)) return false;
+    if(FV.vista==="nao" && !(naoAberta(o)&&OPEN.includes(o.status))) return false;
+    if(FV.vista==="sim" && !o.vista_empresa_em) return false;
     if(FV.escola && (o.inep||o.escola)!==FV.escola) return false;
     if(FV.de && (!o.criada || o.criada<FV.de)) return false;
     if(FV.ate && (!o.criada || o.criada>FV.ate)) return false;
@@ -487,7 +496,8 @@ function renderFila(){
   const id=o=>String(o.id);
   $("tb").tBodies[0].innerHTML = P.length ? P.map(o=>{
     const pz = o.sp==="Vencida" ? `<span class="badge b-bad">Vencida há ${nf(o.atraso)} d</span>` : o.sp==="A vencer" ? `<span class="badge b-warn">Vence em ${nf(-o.atraso)} d</span>` : `<span class="badge ${SPB[o.sp]}">${o.sp}</span>`;
-    return `<tr class="r${sel.has(id(o))?" marc":""}${recente(o,30)?" rec":""}" data-os="${esc(id(o))}"><td class="c-ck"><input type="checkbox" class="ck" aria-label="Selecionar O.S. ${esc(o.os)}" ${sel.has(id(o))?"checked":""}></td><td class="c-num"><b>${esc(o.os)}</b></td><td class="c-emp">${EMPN[o.emp]||esc(o.emp)}</td>
+    const nv=novaEmp(o);
+    return `<tr class="r${sel.has(id(o))?" marc":""}${recente(o,30)?" rec":""}${nv?" nova":""}" data-os="${esc(id(o))}"><td class="c-ck"><input type="checkbox" class="ck" aria-label="Selecionar O.S. ${esc(o.os)}" ${sel.has(id(o))?"checked":""}></td><td class="c-num"><b>${esc(o.os)}</b>${nv?' <span class="badge b-nova" title="Ninguém da empresa abriu esta O.S. ainda">Nova</span>':""}</td><td class="c-emp">${EMPN[o.emp]||esc(o.emp)}</td>
     <td class="c-esc"><div class="esc">${esc(tc(o.escola))}</div><div class="mun">${esc(tc(o.mun||"Município não informado"))}</div></td>
     <td class="c-prio"><span class="badge ${PRB[o.prio]||"b-gray"}">${esc(o.prio||"n/d")}</span></td><td class="c-cri">${fmt(o.criada)}</td><td class="c-prz">${fmt(o.prazo)}</td><td class="c-sp">${pz}</td><td class="c-st"><span class="badge ${STB[o.status]}">${esc(UI.rotStatus(o.status))}</span>${o.revisao?`<div><span class="badge b-rev">Em revisão</span></div>`:""}${UI.emAtend(o)?`<div>${UI.seloAtend(o,REF)}</div>`:""}${recente(o,7*1440)?`<div class="movt" title="${esc(ACAO_TXT(o.movimentacao)+(o.movimentada_por?" por "+o.movimentada_por:""))}">${recente(o,30)?'<span class="badge b-novo">Novo</span> ':""}${esc(quando(o.movimentada_em))}</div>`:""}</td></tr>`}).join("")
     : `<tr><td colspan="9" class="empty">Nenhuma O.S. encontrada.</td></tr>`;
@@ -513,7 +523,7 @@ ligarOrdem();
 // ---------- detalhe ----------
 const find = k => ALL.find(o=>String(o.id)===String(k)) || SOLIC.find(o=>String(o.id)===String(k));
 const ORIG={redmine:"Redmine",sei:"Processo SEI",gerencia:"Determinação da gerência"};
-function osRows(o){return [["Empresa",EMPN[o.emp]||o.emp],["Status",UI.rotStatus(o.status)],["Prioridade",o.prio||"n/d"],["Emitida em",fmt(o.criada)],["Prazo",fmt(o.prazo)],...(UI.emAtend(o)?[["Em atendimento",`Previsão ${fmt(o.em_atend_previsao)}${o.prazo&&o.em_atend_previsao>o.prazo?" (depois do prazo)":""} · marcada por ${o.em_atend_nome||"a empresa"} em ${fmt(String(o.em_atend_desde).slice(0,10))}`]]:[]),["Atendida em",fmt(o.atend)||"n/d"],
+function osRows(o){return [["Empresa",EMPN[o.emp]||o.emp],["Status",UI.rotStatus(o.status)],["Prioridade",o.prio||"n/d"],["Emitida em",fmt(o.criada)],["Prazo",fmt(o.prazo)],...(UI.emAtend(o)?[["Em atendimento",`Previsão ${fmt(o.em_atend_previsao)}${o.prazo&&o.em_atend_previsao>o.prazo?" (depois do prazo)":""} · marcada por ${o.em_atend_nome||"a empresa"} em ${fmt(String(o.em_atend_desde).slice(0,10))}`]]:[]),["Atendida em",fmt(o.atend)||"n/d"],...(cienciaConta(o)?[["Aberta pela empresa",o.vista_empresa_em?`${dh(o.vista_empresa_em)}${o.vista_empresa_nome?", por "+o.vista_empresa_nome:""}`:"Ainda não aberta por ninguém da empresa"]]:[]),
   ["Situação do prazo",PRE.includes(o.status)?"Ainda não emitida":o.sp],["Escola / entidade",o.escola],["INEP",o.inep],["GRE",o.gre],["Município",tc(o.mun||"")],["Zona",o.zona],["Endereço",o.end],
   ["Origem da demanda",o.origem?ORIG[o.origem]+(o.origem_num?" nº "+o.origem_num:""):""],["Processo SEI",o.sei],["Serviço",o.solicitado&&o.solicitado.length?UI.txtSol(o.solicitado):o.serv.map(s=>SERVN[s]||s).join(", ")],
   [o.solicitado&&o.solicitado.length?"Máquinas":"Qtd. de splits",o.splits??""],["Motivo da O.S.",(o.motivos||[]).join("; ")],["Ambientes",UI.txtAmb(o.ambientes)],
@@ -527,7 +537,7 @@ function osRows(o){return [["Empresa",EMPN[o.emp]||o.emp],["Status",UI.rotStatus
 const dh=s=>s?new Date(s).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
 // Navegação no detalhe: a lista de onde a O.S. foi aberta (fila filtrada e ordenada, fiscalização, aprovações...)
 let NAV=null, DET_ATUAL=null;
-function openDet(k,lista){const o=find(k); if(!o) return; DET_ATUAL=String(o.id);
+function openDet(k,lista){const o=find(k); if(!o) return; DET_ATUAL=String(o.id); marcarVista(o);
   if(lista) NAV=lista.map(String); else if(!NAV||!NAV.includes(String(o.id))) NAV=null;
   const pos=NAV?NAV.indexOf(String(o.id)):-1, nav=NAV&&NAV.length>1&&pos>=0;
   $("det").innerHTML=`<div class="dhead"><div><div class="mun">Ordem de serviço</div><h2>${esc(o.os)}</h2>
@@ -682,7 +692,7 @@ async function recarregar(op){
   if(!tr) CTX.recarregadoEm=Date.now();
   // guarda o campo com foco para devolvê-lo depois de redesenhar (a pessoa continua de onde estava)
   const f=document.activeElement, fid=tr&&f&&f.id&&f.matches("input,select,textarea")?f.id:null; let sel=null; try{ sel=fid?[f.selectionStart,f.selectionEnd]:null }catch(e){}
-  Object.assign(CTX,novo); preparar(CTX.rows); buildFilters(); EMI.contarAprov(); contarMed(); contarFeed();
+  Object.assign(CTX,novo); preparar(CTX.rows); buildFilters(); EMI.contarAprov(); contarMed(); contarFeed(); contarNovas();
   if(view==="feed") await FEED.render(tr ? "novos" : true);
   else if(!(tr && SO_CONTADORES.includes(view)) && view!=="nova") render();
   const g=fid&&$(fid); if(g&&document.activeElement!==g&&!g.closest("[hidden]")){ try{ g.focus({preventScroll:true}); if(sel&&sel[0]!=null) g.setSelectionRange(sel[0],sel[1]); }catch(e){} } }
@@ -692,11 +702,22 @@ const MED = window.iniciarMedicao({CTX, $, esc, fmt, tc, nf, EMPN, todos:()=>ALL
 function contarMed(){ const t=document.querySelector('.tab[data-v="med"]'), n=MED.contarAlertas(); t.innerHTML="Medição"+(n?`<span class="cnt">${n}</span>`:""); t.title=n?MED.resumoAlertas()+"\nAbra a Medição para ver o que fazer.":""; }
 contarMed();
 // Feed: movimentações das O.S., das mais recentes para as mais antigas (a aba vem antes da Visão geral, mas o login abre a Visão geral)
-const FEED = window.iniciarFeed({CTX, $, esc, tc, nf, EMPN, STB, irPrevVencidas:()=>{FV={atend:"vencida"};buildFilters();page=0;setView("fila")}, todos:()=>ALL, view:()=>view, openDet:(k,l)=>openDet(k,l), recarregar:()=>recarregar(), contarFeed:()=>contarFeed(),
+const FEED = window.iniciarFeed({CTX, $, esc, tc, nf, EMPN, STB, irPrevVencidas:()=>{FV={atend:"vencida"};buildFilters();page=0;setView("fila")}, novas:()=>ALL.filter(novaEmp), irNovas:()=>{FV={vista:"nova"};buildFilters();page=0;setView("fila")}, todos:()=>ALL, view:()=>view, openDet:(k,l)=>openDet(k,l), recarregar:()=>recarregar(), contarFeed:()=>contarFeed(),
   GESTAO: EQUIPE||CONSULTIVO, EMPRESA: perfil.startsWith("emp:") ? perfil.slice(4) : null,
   CONSULTIVO, aConferir:()=>FIS.aConferir(), irConferir:m=>{ FIS.prepararConferir(m); setView("fisc"); }});
+// a primeira abertura por alguém da empresa fica registrada (uma vez); a tela já reflete sem esperar
+async function marcarVista(o){
+  if(!perfil.startsWith("emp:")||!naoAberta(o)||o._vistaPedida) return; o._vistaPedida=true;
+  // marca já na tela (o detalhe abre mostrando a ciência); se o banco não registrar, desfaz
+  o.vista_empresa_em=new Date().toISOString(); o.vista_empresa_nome=CTX.nome; contarNovas(); if(view==="fila") renderFila();
+  let okv=false; try{ const {data,error}=await CTX.sb.rpc("os_marcar_vista",{p_id:+o.id}); if(!error&&data){ o.vista_empresa_em=data; okv=true; } }catch(e){}
+  if(!okv){ o.vista_empresa_em=null; o.vista_empresa_nome=null; o._vistaPedida=false; contarNovas(); if(view==="fila") renderFila(); }
+  if(view==="feed") FEED.render();
+}
+function contarNovas(){ const t=document.querySelector('.tab[data-v="fila"]'); if(!t) return; const n=perfil.startsWith("emp:")?ALL.filter(novaEmp).length:0;
+  t.innerHTML=`<span class="so-pc">Fila de O.S.</span><span class="so-cel">Fila</span>`+(n?`<span class="cnt" title="O.S. novas: ninguém da empresa abriu ainda">${n>99?"99+":n}</span>`:""); }
 function contarFeed(){ const t=document.querySelector('.tab[data-v="feed"]'), n=FEED.contar(); t.innerHTML="Feed"+(n?`<span class="cnt" title="O.S. com movimentação nova desde a sua última visita ao Feed">${n>99?"99+":n}</span>`:""); }
-contarFeed();
+contarFeed(); contarNovas();
 const EMI = window.iniciarEmissao({MED, CTX, $, esc, fmt, tc, nf, pct, days, dd, EMPN, PRIOS, SERV, SERVN, STB, PRB, SPB, OPEN, PRE, ORIG, REF, perfil, GMAP, TEC, EQUIPE, ADMIN,
   todos:()=>ALL, solic:()=>SOLIC, find, openDet, closeDet, setView, recarregar, podeSair:()=>EMI.podeSair(view), xlsx, stamp:()=>new Date().toLocaleString("pt-BR"),
   verFila:(filtro)=>{ FV=Object.assign({},filtro||{}); buildFilters(); $("fprazo").value=""; setView("fila"); }});
