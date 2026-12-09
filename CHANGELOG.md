@@ -4,6 +4,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.17.0] - 2026-12-09
+
+Só o site muda (sem migração).
+
+### Adicionado
+- **Auditoria: comparar e cancelar o backlog artificial.** Em "Provável backlog artificial" e "Atendimento parcial posterior", clicar na linha abre a comparação lado a lado entre a O.S. em aberto e a O.S. atendida depois na mesma escola (com os itens informados no atendimento). Quando há mais de uma atendida, dá para escolher com qual comparar. O botão "Cancelar a … (já atendida pela …)" abre o cancelamento com o motivo "Demanda já estava atendida" e a referência à O.S. que resolveu já preenchidos. No atendimento parcial, um aviso pede conferência antes de cancelar.
+- **Auditoria: sugestão de qual manter nas duplicidades.** A comparação indica qual O.S. manter e por quê: primeiro a que a empresa marcou em atendimento; depois a mais completa; no empate, a mais antiga. O botão da sugerida fica em destaque, e a pessoa pode cancelar qualquer uma.
+- **Auditoria:** botões de ação em cima e embaixo da comparação; a lista do backlog não fica mais presa numa caixa com rolagem.
+- **Auditoria: cartões redesenhados e nova ordem.** Cada cartão traz o número em destaque e o título, com uma faixa de cor indicando a gravidade (prioritária, verificar, informativa), e os mais graves vêm primeiro. Cartões zerados ficam em cinza. Cabem em duas linhas no computador; a descrição aparece na lista e ao passar o mouse. Os cartões também podem ser escolhidos pelo teclado. A lista do cartão escolhido vem logo abaixo dos cartões; a Base de entidades vem em seguida e os gráficos de O.S. canceladas ficam no fim da aba.
+- **Fiscalização e Medição: "Como funciona".** Bloco curto e recolhível com o passo a passo, aberto na primeira visita do Consultivo e recolhido para a equipe. A escolha fica lembrada no navegador.
+- **Feed do Consultivo: "Para a sua conferência".** Mostra quantas O.S. atendidas faltam conferir em cada um dos últimos 6 meses, com o botão "Conferir", que abre a Fiscalização no mês já filtrada em "A conferir".
+
 ## [2.16.2] - 2026-12-09
 
 Só o site muda (sem migração).

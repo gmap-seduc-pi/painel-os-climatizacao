@@ -86,7 +86,14 @@ window.iniciarFiscalizacao = function (P) {
     const contAlerta = k => A.filter(x => x.alertas.some(a => a[0] === k)).length;
     const tab = (H, R) => `<div class="tbl" style="max-height:none"><table class="nocard fisr"><thead><tr>${H.map((h, i) => `<th${i ? ' class="n"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${R.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 
-    $("v-fisc").innerHTML = `
+    $("v-fisc").innerHTML = UI.ajuda("fisc", "Como funciona a Fiscalização", PODE ? `
+        <ol><li><b>Escolha o mês</b> do atendimento (e a empresa, se acompanha mais de uma). O período segue a data de atendimento informada pela empresa.</li>
+          <li>Clique em <b>A conferir</b> para ver só o que falta.</li>
+          <li>Em cada O.S., clique em <b>Conferir</b>. Confira o pedido, os itens que a empresa informou, os avisos e a O.S. assinada (em <b>Detalhes</b>).</li>
+          <li>Escolha a situação: <b>Conferida</b> (aceita tudo), <b>Conferida com ressalva</b> (aceita, registrando uma observação) ou <b>Glosada</b> (não aceita para pagamento; você informa a quantidade aceita de cada item e o motivo).</li>
+          <li>Se várias O.S. estão certas, marque as caixas e confira todas de uma vez.</li></ol>
+        <p class="mun">Os <b>pontos de atenção</b> (fora do prazo, sem O.S. assinada, diferente do pedido, peças acima das máquinas) ajudam a decidir, mas não bloqueiam. A conferência fica registrada com o seu nome e pode ser desfeita. A empresa não vê a conferência.</p>`
+      : `<p>Lista as O.S. atendidas no mês escolhido, com os pontos de atenção e a situação da conferência feita pelos fiscais. Só a gerência e os fiscais (Consultivo) registram a conferência.</p>`, !!P.CONSULTIVO) + `
       <div class="card"><div class="fish"><h3>Fiscalização dos atendimentos</h3>
           <button type="button" class="btn" id="fLimpa" ${JSON.stringify([ST.mes, ST.emp, ST.gre, ST.ver, ST.alerta]) === JSON.stringify([mesAnterior(), "", "", "todas", ""]) ? "disabled" : ""}>${UI.icone("limpar")}<span>Limpar filtros</span></button></div>
         <div class="d">Para conferir a execução do contrato antes do pagamento. O período considera a <b>data do atendimento informada pela empresa</b>; o relatório aponta quando o registro no sistema foi feito muito depois.</div>
@@ -144,6 +151,7 @@ window.iniciarFiscalizacao = function (P) {
     $("fGre").onchange = e => { ST.gre = e.target.value; re(); };
     $("fMes").onchange = e => { ST.mes = e.target.value; if (ST.mes === "outro") { ST.de = de; ST.ate = ate; } re(); };
     if ($("fDe")) { $("fDe").onchange = e => { ST.de = e.target.value; re(); }; $("fAte").onchange = e => { ST.ate = e.target.value; re(); }; }
+    UI.ligarAjuda($("v-fisc"));
     document.querySelectorAll("#v-fisc [data-al]").forEach(b => b.onclick = () => { ST.alerta = ST.alerta === b.dataset.al ? "" : b.dataset.al; render(); });
     document.querySelectorAll("#v-fisc [data-ver]").forEach(b => b.onclick = () => { ST.ver = b.dataset.ver; render(); });
     if ($("fXAl")) $("fXAl").onclick = () => { ST.alerta = ""; render(); };
@@ -344,5 +352,8 @@ window.iniciarFiscalizacao = function (P) {
     const ok = await UI.confirmar({ titulo: "Sair sem salvar as configurações?", botao: "Sair sem salvar", perigo: true, texto: "As alterações nos motivos ou na data serão perdidas." });
     if (ok) CFG = null; return ok; };
 
-  return { render, renderConfig, podeSairConfig };
+  // Feed do Consultivo: O.S. atendidas ainda sem conferência, e atalho para conferir um mês
+  const aConferir = () => P.todos().filter(o => o.status === "Atendida" && o.atend && sitConf(o) === "aconferir");
+  function prepararConferir(mes) { Object.assign(ST, ST0(), { mes, ver: "aconferir" }); }
+  return { render, renderConfig, podeSairConfig, aConferir, prepararConferir };
 };

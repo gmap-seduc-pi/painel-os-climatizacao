@@ -922,9 +922,9 @@ window.iniciarEmissao = function (P) {
       { id: "mud", c: "g", n: MUD.length, t: "Mudanças na última importação", x: ultima ? "Importação de " + quando(ultima) : "Nenhuma importação registrada" },
       { id: "out", c: "g", n: outras.length, t: "Outras entidades", x: "Setores da sede, sedes de GRE, polos e entidades externas. Informativo." }];
     $("audEnt").innerHTML = `<h3 class="sec">Base de entidades</h3><div class="d">A planilha ENTIDADES continua sendo a fonte. Ela é importada periodicamente; as O.S. guardam os dados da escola do momento da emissão e só mudam com a decisão da gerência, registrada no histórico.</div>
-      <div class="audg">${CARDS.map(c => `<div class="ac ${c.c} ${audE === c.id ? "on" : ""}" data-id="${c.id}"><div class="v">${nf(c.n)}</div><div class="t">${c.t}</div><div class="x">${c.x}</div></div>`).join("")}</div>
+      <div class="audg">${CARDS.map(c => `<div class="ac ${c.c} ${audE === c.id ? "on" : ""}${c.n ? "" : " zero"}" data-id="${c.id}" role="button" tabindex="0" title="${esc(String(c.x).replace(/<[^>]+>/g, ""))}"><div class="v">${nf(c.n)}</div><div class="t">${c.t}</div><div class="x">${c.x}</div></div>`).join("")}</div>
       <div class="card" id="audEntL"></div>`;
-    $("audEnt").querySelectorAll(".ac").forEach(el => el.onclick = () => { audE = el.dataset.id; selE.clear(); audEntidades(L); });
+    $("audEnt").querySelectorAll(".ac").forEach(el => { el.onclick = () => { audE = el.dataset.id; selE.clear(); audEntidades(L); }; el.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); el.click(); } }; });
     const c = CARDS.find(x => x.id === audE), tabEnt = R => `<div class="tbl" style="max-height:55vh"><table><thead><tr><th>Entidade</th><th>INEP</th><th>Tipologia</th><th>Município</th><th>GRE</th></tr></thead><tbody>${
       R.map(e => `<tr>${ent(e).map((v, i) => `<td>${i ? v : `<div class="esc">${v}</div>`}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     const tabOS = (R, ev) => `<div class="tbl" style="max-height:55vh"><table><thead><tr>${audE === "div" && GMAP ? '<th><input type="checkbox" id="selEAll"></th>' : ""}<th>Nº O.S.</th><th>Empresa</th><th>Escola na O.S.</th><th>Status</th><th>${audE === "div" ? "Diferenças (O.S. → base)" : "Detalhe"}</th></tr></thead><tbody>${
@@ -1160,9 +1160,15 @@ window.iniciarEmissao = function (P) {
       } });
   }
   // Auditoria: cancelar a O.S. duplicada, com o motivo e o detalhe já preenchidos
+  // Auditoria: cancelar a O.S. em aberto que já foi resolvida por um atendimento posterior na mesma escola
+  function cancelarJaAtendida(o, ref, parcial) {
+    if (!o || !ref) return;
+    return cancelarComo(o, /já estava atendida|atendid/i, `Atendida pela O.S. ${ref.os} em ${fmt(ref.atend)} (${EMPN[ref.emp] || ref.emp})`,
+      `A O.S. ${esc(ref.os)} atendeu esta escola em ${fmt(ref.atend)}.${parcial ? " <b>Atenção:</b> o atendimento posterior não cobre todos os serviços ou splits desta O.S." : ""}`);
+  }
   function cancelarDuplicada(o, outra) {
     if (!o || !outra) return;
     return cancelarComo(o, /duplicad/i, `Duplicada da O.S. ${outra.os} (${EMPN[outra.emp] || outra.emp}, criada em ${fmt(outra.criada)})`, `Duplicada da O.S. ${esc(outra.os)}, que continua em aberto.`);
   }
-  return { dialogo, cancelarDuplicada, renderPlanilha, renderModelo, podeSair, faixaHoje, contarAprov, renderNova, renderAprov, renderEmpresas, faixaDetalhe, botoesDetalhe, ligarDetalhe, historico, audEntidades };
+  return { dialogo, cancelarDuplicada, cancelarJaAtendida, renderPlanilha, renderModelo, podeSair, faixaHoje, contarAprov, renderNova, renderAprov, renderEmpresas, faixaDetalhe, botoesDetalhe, ligarDetalhe, historico, audEntidades };
 };

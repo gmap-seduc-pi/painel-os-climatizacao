@@ -242,7 +242,11 @@ window.iniciarMedicao = function (P) {
     const opEmp = comContrato.map(e => `<option value="${esc(e)}" ${ST.emp === e ? "selected" : ""}>${esc(EMPN[e] || e)}</option>`).join("")
       + (semContrato.length ? `<optgroup label="Sem contrato (pagas por empenho)">${semContrato.map(e => `<option value="${esc(e)}" ${ST.emp === e ? "selected" : ""}>${esc(EMPN[e] || e)}</option>`).join("")}</optgroup>` : "");
     const AL = alertas();
-    const topo = `<div class="card"><h3>Medição dos contratos</h3>
+    const topo = UI.ajuda("med", "Como funciona a Medição", `
+        <ul><li><b>Saldo por item:</b> quanto do contrato já foi usado em cada serviço e peça, no período de vigência. Soma o consumo anterior à implantação, o que o fiscal já <b>aceitou</b> e o que a empresa <b>declarou</b> e ainda está a conferir.</li>
+          <li><b>Medição do mês:</b> o valor dos atendimentos do mês (pela data do atendimento), declarado pela empresa e aceito na conferência.</li>
+          <li>O valor <b>aceito</b> só aparece depois da conferência na aba <b>Fiscalização</b>. Uma O.S. glosada entra com a quantidade aceita pelo fiscal.</li>
+          <li>Os <b>avisos</b> no topo apontam o que precisa de atenção (itens perto de esgotar, O.S. sem itens informados). Clique no título para ver o que fazer.</li></ul>`, !!P.CONSULTIVO) + `<div class="card"><h3>Medição dos contratos</h3>
       <div class="d">Saldo de cada item no período de vigência (contratado, consumo anterior à implantação, aceito pelo fiscal e declarado a conferir) e o valor medido no mês, pela data do atendimento. Os itens são exigidos nos atendimentos a partir de <b>${fmt(medDesde())}</b>${GMAP ? " (altere em Configurações)" : ""}.</div>
       ${AL.length ? `<details class="mavisos" data-sec="avisos" ${secAberta("avisos", true) ? "open" : ""}><summary class="mavt">${plural(AL.filter(a => !a.ciente).length, "aviso", "avisos")}${AL.some(a => a.grave && !a.ciente) ? ` <span class="badge b-bad">${plural(AL.filter(a => a.grave && !a.ciente).length, "grave", "graves")}</span>` : ""}${AL.some(a => a.ciente) ? ` <span class="mun">(${plural(AL.filter(a => a.ciente).length, "marcado", "marcados")} como ciente)</span>` : ""} <span class="mun mavdica">clique para ${secAberta("avisos", true) ? "recolher" : "ver"}</span></summary>${AL.map((a, i) => `<details class="mav ${a.grave ? "bad" : "warn"}${a.ciente ? " ciente" : ""}">
         <summary class="mavh"><b>${esc(a.titulo)}</b>${a.ciente ? ' <span class="badge b-gray">ciente</span>' : ""}</summary>
@@ -326,7 +330,7 @@ window.iniciarMedicao = function (P) {
     });
   }
   function ligarTopo() {
-    ligarSecoes();
+    ligarSecoes(); UI.ligarAjuda($("v-med"));
     if ($("mEmp")) $("mEmp").onchange = e => { ST.emp = e.target.value; ST.per = ""; ST.mes = ""; ST.ver = "todos"; render(); };
     const AL = alertas();
     document.querySelectorAll("#v-med [data-mok]").forEach(b => b.onclick = () => { marcarCiente(AL[+b.dataset.mok].k); P.contarMed(); render(); });

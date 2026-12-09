@@ -112,7 +112,22 @@ window.iniciarFeed = function (P) {
     // 2.15: aviso à empresa de O.S. marcadas em atendimento com a previsão vencida
     const venc = EMPRESA ? P.todos().filter(o => UI.prevVencida(o, CTX.ref)) : [];
     const avisoPrev = venc.length ? `<div class="faixa warn fdprev"><b>${nf(venc.length)} O.S. marcada(s) em atendimento com a previsão vencida</b> (${venc.slice(0, 6).map(o => esc(o.os)).join(", ")}${venc.length > 6 ? "…" : ""}). Registre o atendimento ou atualize a previsão; a GMAP acompanha esses casos. <button class="btn" id="fdPrev">Ver na Fila</button></div>` : "";
-    el.innerHTML = avisoPrev + `<div class="card fdtopo"><div class="fish"><h3>Feed de movimentações</h3><div class="acoes">${novos ? '<button class="btn" id="fdVisto">Marcar tudo como visto</button>' : ""}<button class="btn" id="fdAtu">Atualizar</button></div></div>
+    // 2.17: para o Consultivo, o que espera a conferência, por mês do atendimento
+    let blocoConf = "";
+    if (P.CONSULTIVO && P.aConferir) {
+      const L = P.aConferir(), ini = (() => { const [a, m] = CTX.ref.split("-").map(Number); return new Date(Date.UTC(a, m - 6, 1)).toISOString().slice(0, 7); })();
+      const MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+      const rot = m => MES[+m.slice(5) - 1] + "/" + m.slice(0, 4);
+      const por = {}; let antes = 0;
+      L.forEach(o => { const m = String(o.atend).slice(0, 7); if (m >= ini) por[m] = (por[m] || 0) + 1; else antes++; });
+      const meses = Object.keys(por).sort().reverse();
+      blocoConf = `<div class="card fdconf"><h3>Para a sua conferência</h3>
+        <div class="d">O.S. atendidas que ainda não foram conferidas, pelo mês do atendimento (últimos 6 meses).</div>
+        ${meses.length ? `<div class="fdcl">${meses.map(m => `<div class="fdcm"><span>${rot(m)}</span><b>${nf(por[m])} a conferir</b><button type="button" class="btn" data-fdconf="${m}">Conferir</button></div>`).join("")}</div>`
+          : `<div class="mun">Nenhuma O.S. atendida a conferir nos últimos 6 meses.</div>`}
+        ${antes ? `<div class="mun">Meses anteriores: ${nf(antes)} O.S. a conferir (escolha o mês na aba Fiscalização).</div>` : ""}</div>`;
+    }
+    el.innerHTML = avisoPrev + blocoConf + `<div class="card fdtopo"><div class="fish"><h3>Feed de movimentações</h3><div class="acoes">${novos ? '<button class="btn" id="fdVisto">Marcar tudo como visto</button>' : ""}<button class="btn" id="fdAtu">Atualizar</button></div></div>
       <div class="d">Tudo o que aconteceu com as O.S.${EMPRESA ? " da empresa" : ""}, das movimentações mais recentes para as mais antigas. Clique numa movimentação para abrir a O.S.${GESTAO ? " Movimentações internas (conferência, pagamento por empenho) aparecem marcadas e não são vistas pelas empresas." : ""}</div>
       <div class="fdf"><label>Período<select id="fdPer">${PER.map(([v, t]) => `<option value="${v}" ${ST.per === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <label>Tipo<select id="fdCat"><option value="">Todos os tipos</option>${CAT.map(c => `<option value="${c.k}" ${ST.cat === c.k ? "selected" : ""}>${c.n}</option>`).join("")}</select></label>
@@ -139,6 +154,7 @@ window.iniciarFeed = function (P) {
     let t; $("fdQ").oninput = e => { clearTimeout(t); t = setTimeout(() => { ST.q = e.target.value; ST.lim = 60; render().then(() => { const i = $("fdQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }); }, 250); };
     $("fdAtu").onclick = async () => { await P.recarregar(); render(true); };
     if ($("fdPrev")) $("fdPrev").onclick = () => P.irPrevVencidas();
+    el.querySelectorAll("[data-fdconf]").forEach(b => b.onclick = () => P.irConferir(b.dataset.fdconf));
     if ($("fdVisto")) $("fdVisto").onclick = () => { gravar(new Date().toISOString()); P.contarFeed(); render(); };
     if ($("fdMais")) $("fdMais").onclick = () => { ST.lim += 60; render(); };
     const ordem = [...new Set(vis.map(x => String(x.o.id)))];

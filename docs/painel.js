@@ -227,7 +227,10 @@ function backlog(o){
   const at=(byInep[o.inep]||[]).filter(a=>a!==o&&a.status==="Atendida"&&a.atend&&a.atend>=o.criada);
   if(!at.length) return null;
   const cover = o.serv.length && o.serv.every(t=>at.some(a=>a.serv.includes(t)&&(a.splits??0)>=(o.splits??0)));
-  return {tipo:cover?"prov":"parc", ev:"Atendida depois na mesma escola: "+at.slice(0,3).map(evAt).join("; ")+(at.length>3?` e mais ${at.length-3}`:""), sig:sigIds(at)};
+  // ordem de comparação: a que cobre mais serviços (com splits suficientes) primeiro; no empate, a atendida antes
+  const nota=a=>o.serv.filter(t=>a.serv.includes(t)).length*2+((a.splits??0)>=(o.splits??0)?1:0);
+  const refs=at.slice().sort((a,b)=>nota(b)-nota(a)||String(a.atend).localeCompare(String(b.atend)));
+  return {tipo:cover?"prov":"parc", ev:"Atendida depois na mesma escola: "+at.slice(0,3).map(evAt).join("; ")+(at.length>3?` e mais ${at.length-3}`:""), sig:sigIds(at), refs};
 }
 // assinatura da evidência: as O.S. que sustentam a ocorrência (se mudarem, a ocorrência verificada volta a contar)
 function sigIds(L){ return L.map(a=>+a.id).sort((x,y)=>x-y).join(","); }
@@ -289,23 +292,56 @@ async function reconsiderar(e){
   if (error) return UI.alerta({ titulo: "Não foi possível concluir", itens: erroVerif(error.message) });
   await recarregar(); UI.aviso("A ocorrência voltou a contar.", "ok");
 }
-// comparação lado a lado de um par: campos diferentes em destaque
+// comparação lado a lado: campos diferentes em destaque
 const CMP_FORA=new Set(["Escola / entidade","INEP","GRE","Município","Zona","Endereço"]);
-function comparar(x,y){
+// itens que a empresa informou no atendimento (O.S. atendida)
+const itensAt=o=>{ if(o.status!=="Atendida") return ""; try{ return MED.resumoItens(o)||""; }catch(e){ return ""; } };
+// quanto do pedido está preenchido (usado para sugerir qual O.S. manter numa duplicidade)
+const completude=o=>[o.solicitado&&o.solicitado.length, (o.ambientes||[]).length, (o.motivos||[]).length, o.obs, o.resp_nome, o.splits!=null&&o.splits!=="", o.origem].filter(Boolean).length;
+// duplicidade: qual manter. 1) a que a empresa marcou em atendimento; 2) a mais completa; 3) a mais antiga
+function sugerirManter(x,y){
+  const ax=UI.emAtend(x), ay=UI.emAtend(y);
+  if(ax!==ay) return {manter:ax?x:y, cancelar:ax?y:x, porque:"a empresa já marcou como em atendimento"};
+  const cx=completude(x), cy=completude(y);
+  if(cx!==cy) return {manter:cx>cy?x:y, cancelar:cx>cy?y:x, porque:"é a mais completa ("+Math.max(cx,cy)+" de 7 informações do pedido, contra "+Math.min(cx,cy)+")"};
+  const vx=String(x.criada||""), vy=String(y.criada||""), velha=vx&&(!vy||vx<=vy)?x:y;
+  return {manter:velha, cancelar:velha===x?y:x, porque:"é a mais antiga (o prazo já está correndo)"};
+}
+function comparar(x,y,modo,e){
+  const back=modo==="back";
   const ra=new Map(osRows(x)), rb=new Map(osRows(y));
+  const ix=itensAt(x), iy=itensAt(y); if(ix||iy){ ra.set("Itens informados no atendimento",ix); rb.set("Itens informados no atendimento",iy); }
   const labs=[...new Set([...ra.keys(),...rb.keys()])].filter(l=>!CMP_FORA.has(l));
   const linhas=[["Nº O.S.",x.os,y.os]].concat(labs.map(l=>[l,ra.get(l)??"",rb.get(l)??""]));
   const nd=v=>v===""||v==null?'<span class="mun">não informado</span>':esc(String(v));
-  const btn=(o,outra)=>`<button type="button" class="btn" data-abrir="${o.id}">Abrir a O.S. ${esc(o.os)}</button>${OPEN.includes(o.status)?`<button type="button" class="btn no" data-canc="${o.id}" data-outra="${outra.id}">Cancelar a ${esc(o.os)} (duplicada)</button>`:""}`;
   const dif=linhas.filter(([l,a,b])=>String(a)!==String(b)).length;
-  return `<div class="cmp"><div class="cmpesc"><b>${esc(tc(x.escola||""))}</b> · ${esc(tc(x.mun||""))}${x.inep?" · INEP "+esc(x.inep):""} · <span class="txbad">${dif} ${dif===1?"campo diferente":"campos diferentes"}</span> em destaque</div>
-    <div class="cmptw"><table class="cmpt nocard"><thead><tr><th>Campo</th><th>O.S. ${esc(x.os)}</th><th>O.S. ${esc(y.os)}</th></tr></thead><tbody>${linhas.map(([l,a,b])=>`<tr class="${String(a)===String(b)?"ig":"df"}"><th>${esc(l)}</th><td>${nd(a)}</td><td>${nd(b)}</td></tr>`).join("")}</tbody></table></div>
-    <div class="cmpb">${btn(x,y)}${btn(y,x)}<button type="button" class="btn" data-naodup="1">Não é duplicidade</button></div></div>`;
+  const abrir=o=>`<button type="button" class="btn" data-abrir="${o.id}">Abrir a O.S. ${esc(o.os)}</button>`;
+  let topo="", botoes="";
+  if(back){
+    const refs=(e&&e.refs)||[y];
+    topo=(refs.length>1?`<div class="cmpref" role="group" aria-label="Comparar com"><span class="mun">Atendidas depois nesta escola:</span> ${refs.map(a=>`<button type="button" class="btn mini${a===y?" on":""}" data-ref="${a.id}" aria-pressed="${a===y}">${esc(a.os)} · ${fmt(a.atend)}</button>`).join("")}</div>`:"")
+      +(e&&e.tipo==="parc"?`<div class="faixa warn mini"><b>Atendimento parcial:</b> o atendimento posterior não cobre todos os serviços ou splits desta O.S. Confira antes de cancelar.</div>`:"");
+    botoes=`${OPEN.includes(x.status)?`<button type="button" class="btn no" data-cancb="${x.id}" data-outra="${y.id}">Cancelar a ${esc(x.os)} (já atendida pela ${esc(y.os)})</button>`:""}${abrir(x)}${abrir(y)}<button type="button" class="btn" data-naodup="1">Não se confirma</button>`;
+  } else {
+    const s=sugerirManter(x,y);
+    topo=`<div class="faixa info mini cmpsug"><b>Sugestão: manter a ${esc(s.manter.os)}</b>, porque ${esc(s.porque)}. Você decide: pode cancelar qualquer uma das duas.</div>`;
+    const canc=(o,outra)=>OPEN.includes(o.status)?`<button type="button" class="btn no${o===s.cancelar?" sug":""}" data-canc="${o.id}" data-outra="${outra.id}">Cancelar a ${esc(o.os)} (duplicada)${o===s.cancelar?" · sugerida":""}</button>`:"";
+    botoes=`${canc(s.cancelar,s.manter)}${canc(s.manter,s.cancelar)}${abrir(x)}${abrir(y)}<button type="button" class="btn" data-naodup="1">Não é duplicidade</button>`;
+  }
+  const cab=back?[`Em aberto: O.S. ${x.os}`,`Atendida depois: O.S. ${y.os}`]:[`O.S. ${x.os}`,`O.S. ${y.os}`];
+  return `<div class="cmp"><div class="cmpesc"><b>${esc(tc(x.escola||""))}</b> · ${esc(tc(x.mun||""))}${x.inep?" · INEP "+esc(x.inep):""} · <span class="txbad">${dif} ${dif===1?"campo diferente":"campos diferentes"}</span> em destaque</div>${topo}
+    <div class="cmpb top">${botoes}</div>
+    <div class="cmptw"><table class="cmpt nocard"><thead><tr><th>Campo</th><th>${esc(cab[0])}</th><th>${esc(cab[1])}</th></tr></thead><tbody>${linhas.map(([l,a,b])=>`<tr class="${String(a)===String(b)?"ig":"df"}"><th>${esc(l)}</th><td>${nd(a)}</td><td>${nd(b)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="cmpb">${botoes}</div></div>`;
 }
+// backlog: com qual O.S. atendida comparar (a pessoa pode trocar)
+const audRef=new Map();
+const refDe=e=>{ const id=audRef.get(+e.o.id); return (e.refs||[]).find(a=>+a.id===id)||(e.refs||[])[0]; };
 function renderAud(L){
   const {res,verif}=ocorrencias(L);
-  $("audg").innerHTML=CHECKS.map(c=>`<div class="ac ${c.c} ${audSel===c.id?"on":""}" data-id="${c.id}"><div class="v">${nf(res[c.id].length)}${c.pares?' <small class="acu">pares</small>':""}</div><div class="t">${c.t}</div><div class="x">${c.x}</div>${verif[c.id].length?`<div class="acv">${nf(verif[c.id].length)} ${verif[c.id].length===1?"verificada":"verificadas"} fora da contagem</div>`:""}</div>`).join("");
-  $("audg").querySelectorAll(".ac").forEach(el=>el.onclick=()=>{ if(audSel!==el.dataset.id){ audSel=el.dataset.id; audVer=false; } renderAud(L)});
+  const GRAV={r:0,y:1,g:2};
+  $("audg").innerHTML=`<div class="audleg" aria-hidden="true"><span><i class="r"></i>Prioritária</span><span><i class="y"></i>Verificar</span><span><i class="g"></i>Informativa</span></div>`+CHECKS.slice().sort((a,b)=>GRAV[a.c]-GRAV[b.c]).map(c=>`<div class="ac ${c.c} ${audSel===c.id?"on":""}${res[c.id].length?"":" zero"}" data-id="${c.id}" title="${esc(c.x)}" role="button" tabindex="0" aria-pressed="${audSel===c.id}"><div class="v">${nf(res[c.id].length)}${c.pares?' <small class="acu">pares</small>':""}</div><div class="t">${c.t}</div><div class="x">${c.x}</div>${verif[c.id].length?`<div class="acv">${nf(verif[c.id].length)} ${verif[c.id].length===1?"verificada":"verificadas"} fora da contagem</div>`:""}</div>`).join("");
+  $("audg").querySelectorAll(".ac").forEach(el=>{ el.onclick=()=>{ if(audSel!==el.dataset.id){ audSel=el.dataset.id; audVer=false; } renderAud(L)}; el.onkeydown=ev=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); el.click(); } }; });
   // canceladas
   // motivo principal, sem o complemento ("Atraso superior a 60 dias: Atendida depois..." conta como "Atraso superior a 60 dias");
   // o texto completo continua no detalhe da O.S.
@@ -333,10 +369,10 @@ function renderAud(L){
   const tabela = !rows.length ? `<div class="empty">${ver?"Nenhuma ocorrência verificada neste cartão.":"Nenhuma ocorrência no filtro atual."}</div>`
     : c.pares ? `<table class="audp"><thead><tr><th>O.S.</th><th>Outra O.S.</th><th>Escola</th><th>${ver?"Verificação":"Serviço em comum"}</th>${VERIF[c.id]?"<th></th>":""}</tr></thead><tbody>${rows.map((e,i)=>{ const k=e.o.id+"-"+e.par.id, ab=audAbertos.has(k);
         return `<tr class="r par${ab?" on":""}" data-i="${i}" data-k="${k}" title="Clique para comparar"><td>${osCel(e.o)}</td><td>${osCel(e.par)}</td><td>${escCel(e.o)}</td><td class="ev">${ver?marcado(e):esc(e.ev)}${voltou(e)}<div><button type="button" class="lnk" data-cmp="${i}">${ab?"Fechar a comparação":"Comparar lado a lado"}</button></div></td>${VERIF[c.id]?`<td>${acaoB(e,i)}</td>`:""}</tr>${ab?`<tr class="cmpr"><td colspan="5">${comparar(e.o,e.par)}</td></tr>`:""}`; }).join("")}</tbody></table>`
-    : `<table><thead><tr><th>Nº O.S.</th><th>Empresa</th><th>Escola</th><th>Status</th><th>Criada</th><th>${ver?"Verificação":"Evidência"}</th>${VERIF[c.id]?"<th></th>":""}</tr></thead><tbody>${rows.map((e,i)=>`<tr class="r" data-os="${e.o.id}" data-i="${i}"><td><b>${esc(e.o.os)}</b></td><td>${EMPN[e.o.emp]||esc(e.o.emp)}</td><td>${escCel(e.o)}</td><td><span class="badge ${STB[e.o.status]}">${esc(UI.rotStatus(e.o.status))}</span></td><td>${fmt(e.o.criada)||"n/d"}</td><td class="ev">${ver?marcado(e)+`<div class="mun">${esc(e.ev)}</div>`:esc(e.ev)}${voltou(e)}</td>${VERIF[c.id]?`<td>${acaoB(e,i)}</td>`:""}</tr>`).join("")}</tbody></table>`;
-  $("audlist").innerHTML=`<div style="display:flex;justify-content:space-between;align-items:start;gap:10px;flex-wrap:wrap"><div><h3>${c.t} (${nf(rows.length)}${ver?" verificadas":""})</h3><div class="d">${c.x}${c.pares?"":". Clique na O.S. para ver o detalhe"}.${VERIF[c.id]&&!ver?' Se a ocorrência não se confirmar, use "'+(c.pares?"Não é duplicidade":"Não se confirma")+'": ela sai da contagem e volta se a evidência mudar.':""}</div></div>
+    : `<table><thead><tr><th>Nº O.S.</th><th>Empresa</th><th>Escola</th><th>Status</th><th>Criada</th><th>${ver?"Verificação":"Evidência"}</th>${VERIF[c.id]?"<th></th>":""}</tr></thead><tbody>${rows.map((e,i)=>{ const bk=!!(e.refs&&e.refs.length), ab=bk&&audAbertos.has("b"+e.o.id); return `<tr class="r${bk?" bk":""}${ab?" on":""}" data-os="${e.o.id}" data-i="${i}"${bk?' title="Clique para comparar com o atendimento posterior"':""}><td><b>${esc(e.o.os)}</b></td><td>${EMPN[e.o.emp]||esc(e.o.emp)}</td><td>${escCel(e.o)}</td><td><span class="badge ${STB[e.o.status]}">${esc(UI.rotStatus(e.o.status))}</span></td><td>${fmt(e.o.criada)||"n/d"}</td><td class="ev">${ver?marcado(e)+`<div class="mun">${esc(e.ev)}</div>`:esc(e.ev)}${voltou(e)}${bk?`<div><button type="button" class="lnk" data-cmpb="${i}">${ab?"Fechar a comparação":"Comparar lado a lado"}</button></div>`:""}</td>${VERIF[c.id]?`<td>${acaoB(e,i)}</td>`:""}</tr>${ab?`<tr class="cmpr"><td colspan="${VERIF[c.id]?7:6}">${comparar(e.o,refDe(e),"back",Object.assign({},e,{refs:e.refs}))}</td></tr>`:""}`; }).join("")}</tbody></table>`;
+  $("audlist").innerHTML=`<div style="display:flex;justify-content:space-between;align-items:start;gap:10px;flex-wrap:wrap"><div><h3>${c.t} (${nf(rows.length)}${ver?" verificadas":""})</h3><div class="d">${c.x}${c.pares?"":(audSel==="prov"||audSel==="parc")?". Clique na linha para comparar com o atendimento posterior e cancelar":". Clique na O.S. para ver o detalhe"}.${VERIF[c.id]&&!ver?' Se a ocorrência não se confirmar, use "'+(c.pares?"Não é duplicidade":"Não se confirma")+'": ela sai da contagem e volta se a evidência mudar.':""}</div></div>
     <div class="acoes">${VERIF[c.id]?`<div class="audseg" role="group" aria-label="Ocorrências"><button type="button" class="btn${ver?"":" on"}" id="audAt" aria-pressed="${!ver}">Na contagem (${nf(res[audSel].length)})</button><button type="button" class="btn${ver?" on":""}" id="audVf" aria-pressed="${ver}">Verificadas (${nf(verif[audSel].length)})</button></div>`:""}<button class="btn" id="audx" ${rows.length?"":"disabled"}>Exportar lista (.xlsx)</button></div></div>
-   <div class="tbl" style="max-height:${c.pares?"none":"60vh"}">${tabela}</div>`;
+   <div class="tbl" style="max-height:${c.pares||audSel==="prov"||audSel==="parc"?"none":"60vh"}">${tabela}</div>`;
   if($("audAt")){ $("audAt").onclick=()=>{audVer=false;renderAud(L)}; $("audVf").onclick=()=>{audVer=true;renderAud(L)}; }
   const lista=$("audlist");
   if(c.pares){
@@ -346,8 +382,19 @@ function renderAud(L){
     lista.querySelectorAll("tr.cmpr").forEach(tr=>{ const e=rows[+tr.previousElementSibling.dataset.i];
       tr.querySelectorAll("[data-abrir]").forEach(b=>b.onclick=()=>openDet(b.dataset.abrir,[String(e.o.id),String(e.par.id)]));
       tr.querySelectorAll("[data-canc]").forEach(b=>b.onclick=()=>EMI.cancelarDuplicada(find(b.dataset.canc),find(b.dataset.outra)));
-      const nd=tr.querySelector("[data-naodup]"); if(nd){ if(ver) nd.remove(); else nd.onclick=()=>desconsiderar(c,e,L); } });
-  } else lista.querySelectorAll("tr.r").forEach(tr=>tr.onclick=ev=>{ if(ev.target.closest("button")) return; openDet(tr.dataset.os,[...lista.querySelectorAll("tr.r")].map(x=>x.dataset.os)); });
+      tr.querySelectorAll("[data-naodup]").forEach(nd=>{ if(ver) nd.remove(); else nd.onclick=()=>desconsiderar(c,e,L); }); });
+  } else {
+    const alternarB=i=>{ const k="b"+rows[+i].o.id; audAbertos.has(k)?audAbertos.delete(k):audAbertos.add(k); renderAud(L); };
+    lista.querySelectorAll("tr.r").forEach(tr=>tr.onclick=ev=>{ if(ev.target.closest("button")) return;
+      if(tr.classList.contains("bk")) return alternarB(tr.dataset.i);
+      openDet(tr.dataset.os,[...lista.querySelectorAll("tr.r")].map(x=>x.dataset.os)); });
+    lista.querySelectorAll("[data-cmpb]").forEach(b=>b.onclick=()=>alternarB(b.dataset.cmpb));
+    lista.querySelectorAll("tr.cmpr").forEach(tr=>{ const e=rows[+tr.previousElementSibling.dataset.i], ref=refDe(e);
+      tr.querySelectorAll("[data-ref]").forEach(b=>b.onclick=()=>{ audRef.set(+e.o.id,+b.dataset.ref); renderAud(L); });
+      tr.querySelectorAll("[data-abrir]").forEach(b=>b.onclick=()=>openDet(b.dataset.abrir,[String(e.o.id),String(ref.id)]));
+      tr.querySelectorAll("[data-cancb]").forEach(b=>b.onclick=()=>EMI.cancelarJaAtendida(e.o,ref,e.tipo==="parc"));
+      tr.querySelectorAll("[data-naodup]").forEach(nd=>{ if(ver) nd.remove(); else nd.onclick=()=>desconsiderar(c,e,L); }); });
+  }
   lista.querySelectorAll("[data-nc]").forEach(b=>b.onclick=()=>desconsiderar(c,rows[+b.dataset.nc],L));
   lista.querySelectorAll("[data-vol]").forEach(b=>b.onclick=()=>reconsiderar(rows[+b.dataset.vol]));
   EMI.audEntidades(L);
@@ -646,14 +693,15 @@ function contarMed(){ const t=document.querySelector('.tab[data-v="med"]'), n=ME
 contarMed();
 // Feed: movimentações das O.S., das mais recentes para as mais antigas (a aba vem antes da Visão geral, mas o login abre a Visão geral)
 const FEED = window.iniciarFeed({CTX, $, esc, tc, nf, EMPN, STB, irPrevVencidas:()=>{FV={atend:"vencida"};buildFilters();page=0;setView("fila")}, todos:()=>ALL, view:()=>view, openDet:(k,l)=>openDet(k,l), recarregar:()=>recarregar(), contarFeed:()=>contarFeed(),
-  GESTAO: EQUIPE||CONSULTIVO, EMPRESA: perfil.startsWith("emp:") ? perfil.slice(4) : null});
+  GESTAO: EQUIPE||CONSULTIVO, EMPRESA: perfil.startsWith("emp:") ? perfil.slice(4) : null,
+  CONSULTIVO, aConferir:()=>FIS.aConferir(), irConferir:m=>{ FIS.prepararConferir(m); setView("fisc"); }});
 function contarFeed(){ const t=document.querySelector('.tab[data-v="feed"]'), n=FEED.contar(); t.innerHTML="Feed"+(n?`<span class="cnt" title="O.S. com movimentação nova desde a sua última visita ao Feed">${n>99?"99+":n}</span>`:""); }
 contarFeed();
 const EMI = window.iniciarEmissao({MED, CTX, $, esc, fmt, tc, nf, pct, days, dd, EMPN, PRIOS, SERV, SERVN, STB, PRB, SPB, OPEN, PRE, ORIG, REF, perfil, GMAP, TEC, EQUIPE, ADMIN,
   todos:()=>ALL, solic:()=>SOLIC, find, openDet, closeDet, setView, recarregar, podeSair:()=>EMI.podeSair(view), xlsx, stamp:()=>new Date().toLocaleString("pt-BR"),
   verFila:(filtro)=>{ FV=Object.assign({},filtro||{}); buildFilters(); $("fprazo").value=""; setView("fila"); }});
 const FIS = window.iniciarFiscalizacao({MED, CTX, $, esc, fmt, tc, nf, EMPN, SERV, SERVN, PRIOS, todos:()=>ALL, find, openDet, recarregar, xlsx, doPrint, ph,
-  podeConferir: GMAP||CONSULTIVO, aviso:(m,t)=>UI.aviso(m,t)});
+  podeConferir: GMAP||CONSULTIVO, CONSULTIVO, aviso:(m,t)=>UI.aviso(m,t)});
 EMI.contarAprov();
 buildFilters(); render();
 
