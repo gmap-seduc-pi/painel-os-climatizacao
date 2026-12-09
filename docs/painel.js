@@ -506,7 +506,7 @@ function irDet(d){ if(!NAV||!$("drawer").classList.contains("on")) return; const
 document.addEventListener("keydown",e=>{ if(!["ArrowLeft","ArrowRight"].includes(e.key)||!$("drawer").classList.contains("on")) return;
   if(e.target.closest("input,textarea,select,[contenteditable]")||document.querySelector("#dlg.on,#cfm.on,#alr.on")) return;
   e.preventDefault(); irDet(e.key==="ArrowLeft"?-1:1); });
-$("drawer").onclick=e=>{if(e.target.id==="drawer")closeDet()};
+UI.fundoFecha($("drawer"),closeDet);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDet()});
 
 // ---------- impressão ----------

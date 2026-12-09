@@ -51,7 +51,7 @@ window.iniciarEmissao = function (P) {
     d.classList.add("on");
     const fechar = () => d.classList.remove("on");
     $("dCanc").onclick = fechar;
-    d.onclick = e => { if (e.target === d) fechar(); };
+    UI.fundoFecha(d, fechar);
     const valores = () => { const v = {}; (campos || []).forEach(c => { const el = $("dc_" + c.id); v[c.id] = c.tipo === "custom" ? c.ler(el) : c.tipo === "anexo" ? UI.valorAnexo(el) : c.tipo === "file" ? el.files[0] || null : c.tipo === "checks" ? [...el.querySelectorAll("input:checked")].map(i => i.value) : el.value.trim(); }); return v; };
     (campos || []).forEach(c => { if (c.tipo === "anexo") UI.ligarAnexo($("dc_" + c.id)); if (c.tipo === "custom" && c.ligar) c.ligar($("dc_" + c.id)); });
     (campos || []).forEach(c => { if (c.aoMudar) $("dc_" + c.id).addEventListener("change", () => c.aoMudar(valores())); });
@@ -878,7 +878,7 @@ window.iniciarEmissao = function (P) {
     $("eMunQ").oninput = listar; listar();
     d.classList.add("on");
     $("eCanc").onclick = () => d.classList.remove("on");
-    d.onclick = ev => { if (ev.target === d) d.classList.remove("on"); };
+    UI.fundoFecha(d, () => d.classList.remove("on"));
     UI.aoEnviar($("eBox"), async () => {
       const email = $("eEmail").value.trim();
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $("eErr").textContent = "E-mail inválido."; return UI.alerta({ titulo: "E-mail inválido", itens: "Confira o endereço, por exemplo: avisos@empresa.com.br.", campos: [$("eEmail")] }); }
