@@ -39,6 +39,15 @@
     });
   }
 
+  /** Fecha a janela ao clicar no fundo escuro, mas só se o clique começou e terminou no fundo.
+   *  Assim, arrastar para selecionar texto e soltar fora do quadro não fecha a janela. */
+  function fundoFecha(d, fn) {
+    let ini = false;
+    d.onpointerdown = e => { ini = e.target === d; };
+    d.onpointerup = e => { ini = ini && e.target === d; };
+    d.onclick = e => { const ok = ini && e.target === d; ini = false; if (ok) fn(); };
+  }
+
   /** Escolha entre várias opções (ex.: manter rascunho, descartar). Resolve o id do botão clicado ou null. */
   function escolher({ titulo, texto, opcoes }) {
     return new Promise(res => {
@@ -48,7 +57,7 @@
       d.classList.add("on");
       const fim = v => { d.classList.remove("on"); res(v); };
       d.querySelectorAll("button").forEach(b => b.onclick = () => fim(b.dataset.id));
-      d.onclick = e => { if (e.target === d) fim(null); };
+      fundoFecha(d, () => fim(null));
     });
   }
 
@@ -279,5 +288,5 @@
   const seloAtend = (o, hoje) => !emAtend(o) ? "" : prevVencida(o, hoje)
     ? `<span class="badge b-bad" title="Marcada em atendimento por ${esc(o.em_atend_nome || "")}; a previsão passou">Previsão vencida ${o.em_atend_previsao.split("-").reverse().slice(0, 2).join("/")}</span>`
     : `<span class="badge b-atend" title="Marcada em atendimento por ${esc(o.em_atend_nome || "")}">Em atendimento · prev. ${o.em_atend_previsao.split("-").reverse().slice(0, 2).join("/")}</span>`;
-  window.UI = { emAtend, prevVencida, seloAtend, TIPO_CT, faixaLeitura, somenteLeitura, rotStatus, txtSol, txtAmb, nomeAmb, tabelaSol, ordFaixa, SERV_G, SERV_GN, aoEnviar, confirmar, escolher, alerta, icone, botaoIcone, esc, campoAnexo, ligarAnexo, valorAnexo, pdfDoAnexo, fotosParaPdf, zip };
+  window.UI = { fundoFecha, emAtend, prevVencida, seloAtend, TIPO_CT, faixaLeitura, somenteLeitura, rotStatus, txtSol, txtAmb, nomeAmb, tabelaSol, ordFaixa, SERV_G, SERV_GN, aoEnviar, confirmar, escolher, alerta, icone, botaoIcone, esc, campoAnexo, ligarAnexo, valorAnexo, pdfDoAnexo, fotosParaPdf, zip };
 })();
