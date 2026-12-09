@@ -127,7 +127,10 @@ window.iniciarFeed = function (P) {
           : `<div class="mun">Nenhuma O.S. atendida a conferir nos últimos 6 meses.</div>`}
         ${antes ? `<div class="mun">Meses anteriores: ${nf(antes)} O.S. a conferir (escolha o mês na aba Fiscalização).</div>` : ""}</div>`;
     }
-    el.innerHTML = avisoPrev + blocoConf + `<div class="card fdtopo"><div class="fish"><h3>Feed de movimentações</h3><div class="acoes">${novos ? '<button class="btn" id="fdVisto">Marcar tudo como visto</button>' : ""}<button class="btn" id="fdAtu">Atualizar</button></div></div>
+    // 2.18: O.S. novas que ninguém da empresa abriu ainda
+    const nov = EMPRESA && P.novas ? P.novas() : [];
+    const avisoNovas = nov.length ? `<div class="faixa info fdnov"><b>${nf(nov.length)} ${nov.length === 1 ? "O.S. nova" : "O.S. novas"}</b>, que ninguém da empresa abriu ainda (${nov.slice(0, 6).map(o => esc(o.os)).join(", ")}${nov.length > 6 ? "…" : ""}). Ao abrir, a GMAP passa a ver que a empresa tomou ciência. <button class="btn" id="fdNov">Ver na Fila</button></div>` : "";
+    el.innerHTML = avisoPrev + avisoNovas + blocoConf + `<div class="card fdtopo"><div class="fish"><h3>Feed de movimentações</h3><div class="acoes">${novos ? '<button class="btn" id="fdVisto">Marcar tudo como visto</button>' : ""}<button class="btn" id="fdAtu">Atualizar</button></div></div>
       <div class="d">Tudo o que aconteceu com as O.S.${EMPRESA ? " da empresa" : ""}, das movimentações mais recentes para as mais antigas. Clique numa movimentação para abrir a O.S.${GESTAO ? " Movimentações internas (conferência, pagamento por empenho) aparecem marcadas e não são vistas pelas empresas." : ""}</div>
       <div class="fdf"><label>Período<select id="fdPer">${PER.map(([v, t]) => `<option value="${v}" ${ST.per === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <label>Tipo<select id="fdCat"><option value="">Todos os tipos</option>${CAT.map(c => `<option value="${c.k}" ${ST.cat === c.k ? "selected" : ""}>${c.n}</option>`).join("")}</select></label>
@@ -154,6 +157,7 @@ window.iniciarFeed = function (P) {
     let t; $("fdQ").oninput = e => { clearTimeout(t); t = setTimeout(() => { ST.q = e.target.value; ST.lim = 60; render().then(() => { const i = $("fdQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }); }, 250); };
     $("fdAtu").onclick = async () => { await P.recarregar(); render(true); };
     if ($("fdPrev")) $("fdPrev").onclick = () => P.irPrevVencidas();
+    if ($("fdNov")) $("fdNov").onclick = () => P.irNovas();
     el.querySelectorAll("[data-fdconf]").forEach(b => b.onclick = () => P.irConferir(b.dataset.fdconf));
     if ($("fdVisto")) $("fdVisto").onclick = () => { gravar(new Date().toISOString()); P.contarFeed(); render(); };
     if ($("fdMais")) $("fdMais").onclick = () => { ST.lim += 60; render(); };

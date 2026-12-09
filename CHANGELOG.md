@@ -4,6 +4,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.18.0] - 2026-12-09
+
+**Exige a migração 019** no Supabase (só acrescenta colunas e uma função).
+
+### Adicionado
+- **Ciência da empresa.** Na primeira vez que alguém da empresa abre o detalhe de uma O.S. dela, o sistema registra a data e o nome de quem abriu. O registro é feito uma vez e não muda. Vale para as O.S. emitidas a partir do dia em que a migração rodou.
+- **Empresa: O.S. novas em destaque.** Na Fila, as O.S. que ninguém da empresa abriu ainda aparecem com o selo "Nova" e a linha destacada, e a aba Fila mostra quantas são. O Feed da empresa avisa as novas, com o botão "Ver na Fila". Filtro "Ciência da empresa: Novas".
+- **Equipe: quando a empresa tomou ciência.** O detalhe da O.S. mostra "Aberta pela empresa" com data, hora e nome, ou "Ainda não aberta por ninguém da empresa". Filtro "Ciência da empresa" com "A empresa ainda não abriu" e "A empresa já abriu".
+- A abertura não gera evento no histórico nem conta como movimentação no Feed.
+
 ## [2.17.0] - 2026-12-09
 
 Só o site muda (sem migração).
