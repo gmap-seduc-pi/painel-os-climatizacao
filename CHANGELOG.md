@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.16.2] - 2026-12-09
+
+Só o site muda (sem migração).
+
+### Corrigido
+- **Janelas e painel de detalhe fechavam sem querer.** Ao arrastar o mouse para selecionar um texto e soltar o botão fora do quadro, a janela (cancelar, registrar problema, atender e demais ações) fechava e o que foi digitado se perdia. O mesmo acontecia no painel lateral de detalhe da O.S. Agora o clique no fundo escuro só fecha quando começa e termina no fundo. O clique simples fora do quadro continua fechando, como antes.
+
 ## [2.16.1] - 2026-12-01
 
 Só o site muda (sem migração).
