@@ -724,6 +724,8 @@ window.iniciarEmissao = function (P) {
       if (s === "Stand by") h.push(b("retomar", "Problema resolvido (retomar)"));
       if (aberta && GMAP) h.push(b("cancelar", "Cancelar O.S.", "no"));
       if (s === "Atendida" && (GMAP || o.atendido_por === CTX.uid)) h.push(b("desfazer", "Desfazer atendimento", "no"));
+      // 2.19 (migração 020): só administradores, até 30 dias depois do cancelamento
+      if (s === "Cancelada" && GMAP && ADMIN) h.push(b("desfazercanc", "Desfazer cancelamento"));
     }
     return h.join("");
   }
@@ -811,13 +813,26 @@ window.iniciarEmissao = function (P) {
       campos: [{ id: "obs", rot: "Como foi resolvido (opcional)", tipo: "textarea", linhas: 2 }],
       enviar: async v => ok("Problema resolvido: O.S. em aberto de novo.")(await rpc("os_retomar", { p_id: o.id, p_obs: v.obs })) });
     if (a === "cancelar") return dialogo({ titulo: `Cancelar a O.S. ${o.os}`, perigo: true, botao: "Cancelar O.S.",
-      texto: "O cancelamento não pode ser desfeito. A empresa é avisada por e-mail.",
+      texto: "A empresa é avisada por e-mail. Só um administrador pode desfazer o cancelamento, em até 30 dias.",
       campos: [{ id: "motivo", rot: "Motivo", tipo: "select", opcoes: ativos(MOD().motivos_cancelamento).concat(["Outro motivo"]), obrig: true },
         { id: "texto", rot: "Detalhe", tipo: "textarea", dica: "Obrigatório quando o motivo for \"Outro motivo\"." }],
       enviar: async v => {
         if (v.motivo === "Outro motivo" && (v.texto || "").length < 10) return "Descreva o motivo (mínimo de 10 caracteres).";
         return ok(`O.S. ${o.os} cancelada.`)(await rpc("os_cancelar", { p_id: o.id, p_motivo: v.motivo, p_texto: v.texto }));
       } });
+    if (a === "desfazercanc") {
+      const volta = o.standby_por ? "Stand by" : "Emitida", hoje = REF ? String(REF).slice(0, 10) : new Date().toISOString().slice(0, 10);
+      const venc = o.prazo && String(o.prazo).slice(0, 10) < hoje;
+      return dialogo({ titulo: `Desfazer o cancelamento da O.S. ${o.os}`, botao: "Desfazer cancelamento",
+        texto: `Motivo do cancelamento: <b>${esc(o.motivo || "não informado")}</b>.<br>A O.S. volta para <b>${volta}</b>${o.prazo ? `, com o mesmo prazo (${fmt(o.prazo)})${venc ? ", <b>que já passou</b>: ela volta como vencida" : ""}` : ""}. A empresa é avisada por e-mail. O cancelamento continua no histórico, e a reabertura é registrada com o seu nome e a justificativa.`
+          + (/duplic/i.test(o.motivo || "") ? `<div class="faixa warn mini" style="margin-top:8px"><b>Cancelada como duplicada:</b> confira a outra O.S. para não ficar com as duas em aberto.</div>` : "")
+          + `<div class="mun" style="margin-top:6px">Só é possível até 30 dias depois do cancelamento. A marcação "em atendimento" e a revisão, se havia, não voltam.</div>`,
+        campos: [{ id: "just", rot: "Por que desfazer o cancelamento", tipo: "textarea", linhas: 3, obrig: true }],
+        enviar: async v => {
+          if ((v.just || "").trim().length < 10) return "Explique por que o cancelamento está sendo desfeito (mínimo de 10 caracteres).";
+          return ok(`Cancelamento desfeito: a O.S. ${o.os} voltou para "${volta}".`)(await rpc("os_desfazer_cancelamento", { p_id: o.id, p_justificativa: v.just.trim() }));
+        } });
+    }
     if (a === "revisao") return dialogo({ titulo: GMAP ? `Pedir revisão da O.S. ${o.os} aos técnicos` : `Sugerir correção da O.S. ${o.os}`, botao: GMAP ? "Pedir revisão" : "Sugerir correção",
       texto: "A O.S. sai das contagens e a empresa não consegue registrar atendimento até a revisão terminar. A empresa vê só que a O.S. está em revisão. Os técnicos e a gerência corrigem (editando) ou encerram a revisão sem alterar.",
       campos: [{ id: "sug", rot: GMAP ? "O que os técnicos devem verificar e corrigir" : "Correção sugerida", tipo: "textarea", obrig: true, min: 10, dica: "Diga o que está errado e, se souber, qual é o valor certo." }],
