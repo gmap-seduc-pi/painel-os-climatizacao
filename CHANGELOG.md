@@ -4,6 +4,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.19.0] - 2026-12-10
+
+**Exige a migração 020** no Supabase (só acrescenta uma função).
+
+### Adicionado
+- **Desfazer o cancelamento de uma O.S.** Botão no detalhe da O.S. cancelada, só para administradores, com justificativa obrigatória e até 30 dias depois do cancelamento. A O.S. volta para o status que tinha (Stand by, se havia problema registrado, ou Emitida), com o mesmo prazo. O evento "cancelou" continua no histórico e entra "desfez o cancelamento", com o nome e a justificativa. A empresa é avisada por e-mail. Se a O.S. foi cancelada como duplicada, a janela lembra de conferir a outra. O.S. canceladas na planilha geral não podem ser reabertas por aqui.
+
+### Alterado
+- A janela de cancelar deixa de dizer que o cancelamento não pode ser desfeito e explica a nova regra.
+
 ## [2.18.0] - 2026-12-09
 
 **Exige a migração 019** no Supabase (só acrescenta colunas e uma função).
