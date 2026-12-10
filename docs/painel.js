@@ -666,7 +666,7 @@ $("tConf").onclick=e=>{ e.stopPropagation(); $("mConf").hidden?abrirConf():fecha
 document.addEventListener("click",e=>{ if(!e.target.closest("#mConf,#tConf")) fecharConf(); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("mConf").hidden){ fecharConf(); $("tConf").focus(); } });
 window.addEventListener("resize",posicionarConf); window.addEventListener("scroll",posicionarConf,true);
-function atualizarConf(){ const itens=[...$("mConf").querySelectorAll(".tab")].filter(t=>!t.hidden), n=itens.reduce((s,t)=>s+(+((t.querySelector(".cnt")||{}).textContent)||0),0);
+function atualizarConf(){ ajustarSeps(); const itens=[...$("mConf").querySelectorAll(".tab")].filter(t=>!t.hidden), n=itens.reduce((s,t)=>s+(+((t.querySelector(".cnt")||{}).textContent)||0),0);
   $("tConf").hidden=!itens.length; $("tConf").innerHTML=UI.icone("config")+(n?`<span class="cnt">${n}</span>`:"");
   $("tConf").setAttribute("aria-label","Administração"+(n?` (${n} aviso${n>1?"s":""})`:"")); }
 const MQ_CEL=matchMedia("(max-width:700px)");
@@ -684,12 +684,19 @@ const EMISSAO = !(CTX.config && CTX.config.planilha_ativa);
 const OBSERVANDO = EMISSAO && !!(CTX.config && CTX.config.observar_planilha);
 const CONSULTIVO = perfil==="dir";
 // Fiscalização: aba principal para o Consultivo (fiscais, diretoria); para a equipe fica no menu da engrenagem
-if(!CONSULTIVO){ $("mConf").insertBefore(document.querySelector('.tab[data-v="fisc"]'), document.querySelector('#mConf .tab[data-v="aud"]'));
-  $("mConf").insertBefore(document.querySelector('.tab[data-v="med"]'), document.querySelector('#mConf .tab[data-v="aud"]')); }
-// Faturamento (2.14): aba principal para a empresa; para a equipe e o consultivo fica no menu da engrenagem, ao lado da Medição
-if(perfil.startsWith("emp:")===false) $("mConf").insertBefore(document.querySelector('.tab[data-v="fat"]'), document.querySelector('#mConf .tab[data-v="aud"]'));
+// Faturamento (2.14): aba principal para a empresa; para a equipe e o consultivo fica no menu da engrenagem
+// 2.21: o menu é organizado em grupos: 1) Fiscalização, Medição; 2) Faturamento; 3) Auditoria, Planilha, Empresas, Modelo, Configurações
+(()=>{ const m=$("mConf"), t=v=>document.querySelector(`.tab[data-v="${v}"]`), sep=()=>{ const h=document.createElement("div"); h.className="msep"; h.setAttribute("role","separator"); return h; };
+  const ordem=[...(CONSULTIVO?[]:["fisc","med"]), "|", ...(perfil.startsWith("emp:")?[]:["fat"]), "|", "aud","planilha","emp","modelo","cfg"];
+  ordem.forEach(v=>m.appendChild(v==="|"?sep():t(v))); })();
+// separador só aparece entre grupos que têm algum item visível
+function ajustarSeps(){ const m=$("mConf"); let antes=false, pend=null;
+  [...m.children].forEach(el=>{ if(el.classList.contains("msep")){ if(pend) pend._mostra=false; pend=el; el._mostra=false; return; }
+    if(!el.hidden){ if(pend&&antes) pend._mostra=true; antes=true; pend=null; } });
+  m.querySelectorAll(".msep").forEach(s=>{ const h=!s._mostra; if(s.hidden!==h) s.hidden=h; }); }
 const ABAS = {fisc:EQUIPE||CONSULTIVO, med:EQUIPE||CONSULTIVO, fat:true, cfg:GMAP, aud:GMAP, usr:GMAP, aprov:EQUIPE&&EMISSAO, nova:EQUIPE&&EMISSAO, planilha:GMAP&&OBSERVANDO, emp:EQUIPE, modelo:GMAP};
 Object.entries(ABAS).forEach(([v,ok])=>document.querySelector(`.tab[data-v="${v}"]`).hidden=!ok);
+ajustarSeps();
 document.querySelector('.tab[data-v="usr"]').innerHTML=UI.icone("usuarios"); atualizarConf();
 if(GMAP) contarPendentes(CTX);
 // recarrega os dados do banco depois de cada ação e redesenha a tela atual
