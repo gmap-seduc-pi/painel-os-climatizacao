@@ -151,6 +151,22 @@ function filterText(){
 }
 
 // ---------- indicadores ----------
+const somaDiasRef=n=>{ const d=new Date(REF+"T12:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+// quadro "Em atendimento por empresa" (Visão geral); a empresa não vê, porque já tem o cartão com os números dela
+function renderEmAt(L){
+  const card=$("emAtCard"); if(!card) return;
+  if(perfil.startsWith("emp:")){ card.hidden=true; return; } card.hidden=false;
+  const por={}; L.filter(o=>OPEN.includes(o.status)).forEach(o=>{ const e=o.emp||"—"; const r=por[e]||(por[e]={emp:e,ab:0,ea:0,venc:0,prox:null}); r.ab++;
+    if(UI.emAtend(o)){ r.ea++; if(UI.prevVencida(o,REF)) r.venc++; else if(!r.prox||o.em_atend_previsao<r.prox) r.prox=o.em_atend_previsao; } });
+  const rows=Object.values(por).sort((a,b)=>b.ea-a.ea||b.ab-a.ab);
+  if(!rows.length){ $("emAt").innerHTML='<div class="mun">Nenhuma O.S. em aberto no filtro.</div>'; return; }
+  const T=rows.reduce((t,r)=>({ab:t.ab+r.ab,ea:t.ea+r.ea,venc:t.venc+r.venc}),{ab:0,ea:0,venc:0});
+  const num=(n,emp,go,cls)=>n?`<button type="button" class="lnk ${cls||""}" data-emp="${esc(emp)}" data-go="${go}">${nf(n)}</button>`:'<span class="mun">0</span>';
+  const pc=(a,b)=>b?Math.round(a*100/b)+"%":"—";
+  $("emAt").innerHTML=`<div class="tbl"><table class="emat nocard"><colgroup><col class="c-emp"><col class="c-n"><col class="c-n"><col class="c-pct"><col class="c-n"><col class="c-prox"></colgroup><thead><tr><th>Empresa</th><th class="num">Em aberto</th><th class="num">Em atendimento</th><th class="pct">% das em aberto</th><th class="num">Previsão vencida</th><th class="num">Próxima previsão</th></tr></thead><tbody>${rows.map(r=>`<tr><td data-l="Empresa"><b>${esc(EMPN[r.emp]||r.emp)}</b></td><td class="num" data-l="Em aberto">${nf(r.ab)}</td><td class="num" data-l="Em atendimento">${num(r.ea,r.emp,"sim")}</td><td class="pct" data-l="% das em aberto"><span class="emat-pc"><span class="embar"><i style="width:${r.ab?Math.round(r.ea*100/r.ab):0}%"></i></span><span class="emv">${pc(r.ea,r.ab)}</span></span></td><td class="num" data-l="Previsão vencida">${num(r.venc,r.emp,"vencida","txbad")}</td><td class="num" data-l="Próxima previsão">${r.prox?fmt(r.prox):'<span class="mun">—</span>'}</td></tr>`).join("")}</tbody>
+    ${rows.length>1?`<tfoot><tr><th>Total</th><td class="num" data-l="Em aberto">${nf(T.ab)}</td><td class="num" data-l="Em atendimento">${nf(T.ea)}</td><td class="pct" data-l="% das em aberto"><span class="emat-pc"><span class="embar"><i style="width:${T.ab?Math.round(T.ea*100/T.ab):0}%"></i></span><span class="emv">${pc(T.ea,T.ab)}</span></span></td><td class="num" data-l="Previsão vencida">${T.venc?`<b class="txbad">${nf(T.venc)}</b>`:"0"}</td><td class="num vazio"></td></tr></tfoot>`:""}</table></div>`;
+  $("emAt").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ FV=Object.assign({},FV,{emp:b.dataset.emp,atend:b.dataset.go}); buildFilters(); $("fprazo").value=""; page=0; setView("fila"); });
+}
 function stats(L){
   const open=L.filter(o=>OPEN.includes(o.status));
   const at=L.filter(o=>DENTRO.includes(o.sp)||o.sp==="Atendida fora do prazo");
@@ -170,9 +186,14 @@ function renderGeral(L){
     {v:nf(s.atend),l:"Atendidas",h:pct(s.atend,s.total)+" do total",go:{status:"Atendida"}},
     {v:pct(s.atNo,s.atBase),l:"Atendidas no prazo",h:`${nf(s.atNo)} de ${nf(s.atBase)} com datas válidas`,c:"ok"},
   ];
+  // 2.20: O.S. que as empresas colocaram em andamento (marcação "em atendimento")
+  const ea=L.filter(o=>UI.emAtend(o)), eaV=ea.filter(o=>UI.prevVencida(o,REF)), lim3=somaDiasRef(3);
+  const eaP=ea.filter(o=>!UI.prevVencida(o,REF)&&o.em_atend_previsao<=lim3);
+  k.splice(3,0,{v:nf(ea.length),l:"Em atendimento",h:ea.length?`${nf(eaV.length)} com previsão vencida · ${nf(eaP.length)} vencem até ${fmt(lim3).slice(0,5)}`:"nenhuma marcada pelas empresas",c:eaV.length?"bad":"",go:{atend:"sim"}});
+  renderEmAt(L);
   const canFila = true;
   $("kpis").innerHTML=k.map((x,i)=>`<div class="kpi ${x.c||""} ${x.go&&canFila?"click":""}" data-i="${i}"><div class="v">${x.v}</div><div class="l">${x.l}</div><div class="h">${x.h}</div></div>`).join("");
-  $("kpis").querySelectorAll(".kpi.click").forEach(el=>el.onclick=()=>{const g=k[+el.dataset.i].go; if(g.status){FV.status=g.status;buildFilters()} $("fprazo").value=g.sp||""; setView("fila")});
+  $("kpis").querySelectorAll(".kpi.click").forEach(el=>el.onclick=()=>{const g=k[+el.dataset.i].go; if(g.status||g.atend){ if(g.status) FV.status=g.status; if(g.atend) FV.atend=g.atend; buildFilters()} $("fprazo").value=g.sp||""; setView("fila")});
 
   // gráfico 1: aberto por situação do prazo (por empresa ou por prioridade no perfil empresa)
   const isEmp=perfil.startsWith("emp:");
