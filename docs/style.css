@@ -789,3 +789,7 @@ table.emat tfoot th{background:transparent;font-size:inherit;color:var(--ink);te
   #emAt table.emat tfoot td.vazio{display:none}
   .emat-pc{grid-template-columns:90px 40px;justify-content:end}
 }
+
+/* 2.21: grupos no menu da engrenagem */
+.tmenu .msep{height:1px;background:var(--line);margin:6px 8px}
+.tmenu .msep[hidden]{display:none}

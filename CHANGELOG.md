@@ -4,6 +4,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.21.0] - 2026-12-10
+
+Só o site muda (sem migração).
+
+### Alterado
+- **Menu da engrenagem em grupos**, separados por linhas: 1) Fiscalização e Medição; 2) Faturamento; 3) Auditoria dos dados, Planilha, Empresas, Modelo da O.S. e Configurações. Cada perfil continua vendo só os itens a que tem acesso, e a linha de separação some quando um grupo fica vazio.
+
 ## [2.20.0] - 2026-12-10
 
 Só o site muda (sem migração).
