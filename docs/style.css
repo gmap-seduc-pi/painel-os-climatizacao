@@ -756,3 +756,36 @@ details.ajuda>summary::-webkit-details-marker{display:none}
 tr.r.nova td{background:#F3F8FF}tr.r.nova td.c-num{box-shadow:inset 4px 0 0 var(--brand)}
 .fdnov{margin-bottom:14px}
 @media (max-width:700px){#tb tr.r.nova td.c-num{box-shadow:none}#tb tr.r.nova{border-left:4px solid var(--brand);background:#F3F8FF}}
+
+/* 2.20: em atendimento na Visão geral */
+#v-geral .kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:1200px){#v-geral .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){#v-geral .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#emAtCard{margin-bottom:14px}
+table.emat{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.emat col.c-emp{width:24%}table.emat col.c-n{width:13%}table.emat col.c-pct{width:22%}table.emat col.c-prox{width:15%}
+table.emat th,table.emat td{padding:10px 14px;vertical-align:middle}
+table.emat th.num,table.emat td.num{text-align:right;white-space:nowrap}
+table.emat th.pct,table.emat td.pct{text-align:left}
+@media (hover:hover) and (min-width:701px){table.emat tbody tr:hover td{background:#FAFBFC}}
+table.emat tfoot th,table.emat tfoot td{border-top:2px solid var(--line);font-weight:700}
+table.emat .lnk{font-weight:700;padding:0;margin:0;font-variant-numeric:tabular-nums}
+.emat-pc{display:grid;grid-template-columns:1fr 44px;align-items:center;gap:10px}
+.embar{display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.embar i{display:block;height:100%;background:var(--brand);border-radius:4px;min-width:0}
+.emv{text-align:right;white-space:nowrap}
+table.emat .mun{font-size:inherit;color:var(--gray)}
+table.emat tfoot th{background:transparent;font-size:inherit;color:var(--ink);text-transform:none;letter-spacing:0}
+@media (max-width:700px){
+  #emAt table.emat,#emAt table.emat tbody,#emAt table.emat tfoot,#emAt table.emat tr,#emAt table.emat td,#emAt table.emat th{display:block;width:auto}
+  #emAt table.emat colgroup,#emAt table.emat thead{display:none}
+  #emAt table.emat tr{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;padding:6px 12px;background:#fff}
+  #emAt table.emat td,#emAt table.emat tbody th{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border:0;text-align:right}
+  #emAt table.emat td::before{content:attr(data-l);color:var(--muted);font-size:12.5px;text-align:left;font-weight:400}
+  #emAt table.emat td[data-l="Empresa"]{border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:2px}
+  #emAt table.emat td[data-l="Empresa"]::before{content:none}
+  #emAt table.emat tfoot tr{background:var(--soft)}#emAt table.emat tfoot th{padding:6px 0;border:0}
+  #emAt table.emat tfoot th{border-bottom:1px solid var(--line)!important;padding-bottom:8px;margin-bottom:2px;font-weight:700}
+  #emAt table.emat tfoot td.vazio{display:none}
+  .emat-pc{grid-template-columns:90px 40px;justify-content:end}
+}

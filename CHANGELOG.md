@@ -4,6 +4,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.20.0] - 2026-12-10
+
+Só o site muda (sem migração).
+
+### Adicionado
+- **Visão geral: cartão "Em atendimento".** Total de O.S. que as empresas marcaram como em atendimento, quantas estão com a previsão vencida e quantas vencem nos próximos 3 dias. Clicar abre a Fila filtrada.
+- **Visão geral: quadro "Em atendimento por empresa".** Para cada empresa: O.S. em aberto, em atendimento, percentual das em aberto, previsão vencida e a próxima previsão, com total. Os números levam à Fila filtrada, mantendo os filtros já escolhidos. A empresa vê só o cartão, com os números dela.
+
 ## [2.19.0] - 2026-12-10
 
 **Exige a migração 020** no Supabase (só acrescenta uma função).
