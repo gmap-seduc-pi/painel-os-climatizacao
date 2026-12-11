@@ -3,7 +3,7 @@
 function iniciarPainel(CTX){
 const LOGO = CTX.logo;
 const REF = CTX.ref;               // hoje (fuso de Brasília)
-const AVENCER = 3;                // dias para "a vencer"
+const AVENCER = 5;                // dias para "a vencer" (2.23: era 3)
 const OPEN = ["Emitida","Stand by"];                 // em aberto (o prazo continua correndo no stand by)
 const PRE = ["Aguardando aprovação","Devolvida","Recusada"]; // solicitações ainda sem número: fora dos indicadores
 const EMPN = {"CLASSE A":"Classe A","CONCRETIZAR":"Concretizar","R.E. SOLUÇÕES":"R.E. Soluções","NATAL COMPUTER":"Natal Computer"};
@@ -155,7 +155,9 @@ const somaDiasRef=n=>{ const d=new Date(REF+"T12:00:00"); d.setDate(d.getDate()+
 // quadro "Em atendimento por empresa" (Visão geral); a empresa não vê, porque já tem o cartão com os números dela
 function renderEmAt(L){
   const card=$("emAtCard"); if(!card) return;
-  if(perfil.startsWith("emp:")){ card.hidden=true; return; } card.hidden=false;
+  const EMP1=perfil.startsWith("emp:"); card.hidden=false;
+  card.querySelector("h3").textContent=EMP1?"Suas O.S. em atendimento":"Em atendimento por empresa";
+  card.querySelector(".d").textContent=EMP1?"Marque como em atendimento as O.S. que a sua equipe já está atendendo, com a previsão. A GMAP acompanha esses números e vê quais O.S. já estão em andamento.":"O.S. em aberto que a empresa marcou como em atendimento, com a previsão informada. Clique num número para ver as O.S. na Fila.";
   const por={}; L.filter(o=>OPEN.includes(o.status)).forEach(o=>{ const e=o.emp||"—"; const r=por[e]||(por[e]={emp:e,ab:0,ea:0,venc:0,prox:null}); r.ab++;
     if(UI.emAtend(o)){ r.ea++; if(UI.prevVencida(o,REF)) r.venc++; else if(!r.prox||o.em_atend_previsao<r.prox) r.prox=o.em_atend_previsao; } });
   const rows=Object.values(por).sort((a,b)=>b.ea-a.ea||b.ab-a.ab);
@@ -163,8 +165,9 @@ function renderEmAt(L){
   const T=rows.reduce((t,r)=>({ab:t.ab+r.ab,ea:t.ea+r.ea,venc:t.venc+r.venc}),{ab:0,ea:0,venc:0});
   const num=(n,emp,go,cls)=>n?`<button type="button" class="lnk ${cls||""}" data-emp="${esc(emp)}" data-go="${go}">${nf(n)}</button>`:'<span class="mun">0</span>';
   const pc=(a,b)=>b?Math.round(a*100/b)+"%":"—";
-  $("emAt").innerHTML=`<div class="tbl"><table class="emat nocard"><colgroup><col class="c-emp"><col class="c-n"><col class="c-n"><col class="c-pct"><col class="c-n"><col class="c-prox"></colgroup><thead><tr><th>Empresa</th><th class="num">Em aberto</th><th class="num">Em atendimento</th><th class="pct">% das em aberto</th><th class="num">Previsão vencida</th><th class="num">Próxima previsão</th></tr></thead><tbody>${rows.map(r=>`<tr><td data-l="Empresa"><b>${esc(EMPN[r.emp]||r.emp)}</b></td><td class="num" data-l="Em aberto">${nf(r.ab)}</td><td class="num" data-l="Em atendimento">${num(r.ea,r.emp,"sim")}</td><td class="pct" data-l="% das em aberto"><span class="emat-pc"><span class="embar"><i style="width:${r.ab?Math.round(r.ea*100/r.ab):0}%"></i></span><span class="emv">${pc(r.ea,r.ab)}</span></span></td><td class="num" data-l="Previsão vencida">${num(r.venc,r.emp,"vencida","txbad")}</td><td class="num" data-l="Próxima previsão">${r.prox?fmt(r.prox):'<span class="mun">—</span>'}</td></tr>`).join("")}</tbody>
+  $("emAt").innerHTML=`<div class="tbl${EMP1?" emat1":""}"><table class="emat nocard"><colgroup><col class="c-emp"><col class="c-n"><col class="c-n"><col class="c-pct"><col class="c-n"><col class="c-prox"></colgroup><thead><tr><th>Empresa</th><th class="num">Em aberto</th><th class="num">Em atendimento</th><th class="pct">% das em aberto</th><th class="num">Previsão vencida</th><th class="num">Próxima previsão</th></tr></thead><tbody>${rows.map(r=>`<tr><td data-l="Empresa"><b>${esc(EMPN[r.emp]||r.emp)}</b></td><td class="num" data-l="Em aberto">${nf(r.ab)}</td><td class="num" data-l="Em atendimento">${num(r.ea,r.emp,"sim")}</td><td class="pct" data-l="% das em aberto"><span class="emat-pc"><span class="embar"><i style="width:${r.ab?Math.round(r.ea*100/r.ab):0}%"></i></span><span class="emv">${pc(r.ea,r.ab)}</span></span></td><td class="num" data-l="Previsão vencida">${num(r.venc,r.emp,"vencida","txbad")}</td><td class="num" data-l="Próxima previsão">${r.prox?fmt(r.prox):'<span class="mun">—</span>'}</td></tr>`).join("")}</tbody>
     ${rows.length>1?`<tfoot><tr><th>Total</th><td class="num" data-l="Em aberto">${nf(T.ab)}</td><td class="num" data-l="Em atendimento">${nf(T.ea)}</td><td class="pct" data-l="% das em aberto"><span class="emat-pc"><span class="embar"><i style="width:${T.ab?Math.round(T.ea*100/T.ab):0}%"></i></span><span class="emv">${pc(T.ea,T.ab)}</span></span></td><td class="num" data-l="Previsão vencida">${T.venc?`<b class="txbad">${nf(T.venc)}</b>`:"0"}</td><td class="num vazio"></td></tr></tfoot>`:""}</table></div>`;
+  if(EMP1) $("emAt").querySelectorAll("col.c-emp, thead th:first-child, tbody td:first-child, tfoot th:first-child").forEach(e=>e.remove());
   $("emAt").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ FV=Object.assign({},FV,{emp:b.dataset.emp,atend:b.dataset.go}); buildFilters(); $("fprazo").value=""; page=0; setView("fila"); });
 }
 function stats(L){
@@ -187,9 +190,9 @@ function renderGeral(L){
     {v:pct(s.atNo,s.atBase),l:"Atendidas no prazo",h:`${nf(s.atNo)} de ${nf(s.atBase)} com datas válidas`,c:"ok"},
   ];
   // 2.20: O.S. que as empresas colocaram em andamento (marcação "em atendimento")
-  const ea=L.filter(o=>UI.emAtend(o)), eaV=ea.filter(o=>UI.prevVencida(o,REF)), lim3=somaDiasRef(3);
+  const ea=L.filter(o=>UI.emAtend(o)), eaV=ea.filter(o=>UI.prevVencida(o,REF)), lim3=somaDiasRef(AVENCER);
   const eaP=ea.filter(o=>!UI.prevVencida(o,REF)&&o.em_atend_previsao<=lim3);
-  k.splice(3,0,{v:nf(ea.length),l:"Em atendimento",h:ea.length?`${nf(eaV.length)} com previsão vencida · ${nf(eaP.length)} vencem até ${fmt(lim3).slice(0,5)}`:"nenhuma marcada pelas empresas",c:eaV.length?"bad":"",go:{atend:"sim"}});
+  k.splice(3,0,{v:nf(ea.length),l:"Em atendimento",h:ea.length?`${nf(eaV.length)} com previsão vencida · ${nf(eaP.length)} vencem até ${fmt(lim3).slice(0,5)}`:(perfil.startsWith("emp:")?"nenhuma marcada pela sua empresa":"nenhuma marcada pelas empresas"),c:eaV.length?"bad":"",go:{atend:"sim"}});
   renderEmAt(L);
   const canFila = true;
   $("kpis").innerHTML=k.map((x,i)=>`<div class="kpi ${x.c||""} ${x.go&&canFila?"click":""}" data-i="${i}"><div class="v">${x.v}</div><div class="l">${x.l}</div><div class="h">${x.h}</div></div>`).join("");
@@ -605,9 +608,11 @@ function blocoAtendimento(o){
      <div class="osln"><span>Nº de patrimônio dos aparelhos atendidos:</span><i class="osl"></i></div><div class="osln"><i class="osl"></i></div></div>
    <div class="osan"><div class="osat-t">Serviços executados e peças trocadas</div><div class="osan-d">Anote o que foi feito em cada aparelho (serviço, potência em BTU, peças trocadas e observações). Estas anotações servem de base para a confirmação do atendimento no sistema.</div><div class="osan-l">${"<i></i>".repeat(40)}</div></div>`;
 }
+// 2.23: informações internas que ficam no sistema, mas não vão para o PDF da O.S.
+const FORA_PDF=new Set(["Situação do prazo","Aberta pela empresa","Empresa fora da área sugerida"]);
 function printOS(list){
   doPrint(list.map(o=>`<div class="pg os${o.status==="Atendida"||o.status==="Cancelada"?" fim":""}">${ph("Ordem de Serviço de Climatização")}<h2>O.S. nº ${esc(o.os)}</h2>${o.revisao?'<div class="foot"><b>Em revisão pela GMAP: confirme os dados antes de executar.</b></div>':""}
-   <table>${osRows(o).filter(([a])=>!(o.solicitado&&o.solicitado.length&&a==="Serviço")).map(([a,b])=>`<tr><td class="k">${a}</td><td>${esc(b)}</td></tr>`).join("")}</table>
+   <table>${osRows(o).filter(([a])=>!(o.solicitado&&o.solicitado.length&&a==="Serviço")&&!FORA_PDF.has(a)).map(([a,b])=>`<tr><td class="k">${a}</td><td>${esc(b)}</td></tr>`).join("")}</table>
    ${o.solicitado&&o.solicitado.length?`<div class="osat osgr"><div class="osat-t">Serviços solicitados por potência</div>${UI.tabelaSol(o.solicitado)}</div>`:""}
    ${blocoAtendimento(o)}
    ${o.status==="Cancelada"?"":'<div class="sig"><div>Responsável técnico da empresa</div><div>Responsável pela unidade escolar</div></div>'}
@@ -747,6 +752,8 @@ function contarNovas(){ const t=document.querySelector('.tab[data-v="fila"]'); i
   t.innerHTML=`<span class="so-pc">Fila de O.S.</span><span class="so-cel">Fila</span>`+(n?`<span class="cnt" title="O.S. novas: ninguém da empresa abriu ainda">${n>99?"99+":n}</span>`:""); }
 function contarFeed(){ const t=document.querySelector('.tab[data-v="feed"]'), n=FEED.contar(); t.innerHTML="Feed"+(n?`<span class="cnt" title="O.S. com movimentação nova desde a sua última visita ao Feed">${n>99?"99+":n}</span>`:""); }
 contarFeed(); contarNovas();
+// 2.24 (migração 021): notificações (sino), iniciado logo depois da emissão
+setTimeout(()=>{ try{ window.SINO=window.iniciarSino({CTX,$,esc,EMI,perfil,EMPN}); }catch(e){ console.warn("sino",e); } },0);
 const EMI = window.iniciarEmissao({MED, CTX, $, esc, fmt, tc, nf, pct, days, dd, EMPN, PRIOS, SERV, SERVN, STB, PRB, SPB, OPEN, PRE, ORIG, REF, perfil, GMAP, TEC, EQUIPE, ADMIN,
   todos:()=>ALL, solic:()=>SOLIC, find, openDet, closeDet, setView, recarregar, podeSair:()=>EMI.podeSair(view), xlsx, stamp:()=>new Date().toLocaleString("pt-BR"),
   verFila:(filtro)=>{ FV=Object.assign({},filtro||{}); buildFilters(); $("fprazo").value=""; setView("fila"); }});

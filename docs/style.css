@@ -798,3 +798,27 @@ table.emat tfoot th{background:transparent;font-size:inherit;color:var(--ink);te
 .uacoes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .uacoes .mun{align-self:center;padding:0 4px}
 @media (hover:none){.uacoes .ib{height:auto;min-height:52px;padding:6px 8px}.uacoes .ib .ibt{display:block}}
+
+/* 2.23: para a empresa o quadro não tem a coluna Empresa (removida no script) */
+
+/* 2.24: notificações (sino) */
+.tmenu.sino{width:min(420px,calc(100vw - 16px));max-height:min(70vh,620px);padding:0;overflow:hidden}
+.avh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.avh b{font-size:15px}.btn.mini{padding:5px 10px;font-size:12.5px}
+.avtabs{display:flex;border-bottom:1px solid var(--line)}
+.avtabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:9px 10px;font:inherit;font-size:13px;color:var(--muted);cursor:pointer}
+.avtabs button.on{color:var(--brand);border-bottom-color:var(--brand);font-weight:700}
+.avc{overflow:auto;flex:1}
+.avl{list-style:none;margin:0;padding:0}
+.avi{padding:11px 14px;border-bottom:1px solid var(--line);font-size:13.5px}
+.avi.nl{background:#F3F8FF;cursor:pointer}.avi.nl:hover{background:#EAF2FE}
+.avt{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.avt .badge{font-size:11px}
+.avdot{width:8px;height:8px;border-radius:50%;background:var(--brand);display:inline-block;flex:none}
+.avx{margin-top:4px;color:var(--ink);line-height:1.45;overflow-wrap:anywhere}
+.avm{margin-top:5px;color:var(--muted);font-size:12px}
+.avb{display:flex;align-items:center;gap:10px;margin-top:8px}.avb .lnk{font-size:12.5px;white-space:nowrap}
+.avbar{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.avbar i{display:block;height:100%;background:var(--brand)}
+.avv{padding:22px 14px;text-align:center}
+.avf{padding:9px 14px;border-top:1px solid var(--line);text-align:right}
+.avimp{white-space:normal;line-height:1.5;font-size:14.5px;color:var(--ink)}
+table.avlt{width:100%}table.avlt td,table.avlt th{padding:7px 10px;font-size:13px}
