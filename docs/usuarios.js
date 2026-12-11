@@ -40,33 +40,87 @@ async function renderUsuarios(CTX) {
       <td><div class="acoes uacoes">${ibU("a", "aprovar", "aprovar", "Aprovar", "ok")}${ibU("x", "editar", "editar", "Editar")}${ibU("a", "recusar", "recusar", "Recusar", "no")}</div></td></tr>`).join("")}</tbody></table></div>`
     : '<div class="empty">Nenhum pedido aguardando aprovação.</div>';
 
-  $("uTodos").innerHTML = `<table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th>Decidido em</th><th></th></tr></thead><tbody>${
-    outros.map(u => {
+  // 2.26: lista limpa (sem botões), com busca e filtros; clicar na linha abre a ficha do usuário com as ações
+  const F = window.__uFiltro || (window.__uFiltro = { q: "", perfil: "", sit: "" });
+  const SITS = [...new Set(outros.map(u => u.situacao))];
+  $("uTodos").innerHTML = `<div class="ubar"><input type="search" id="uBusca" class="ro-ok" placeholder="Buscar por nome ou e-mail" aria-label="Buscar usuário por nome ou e-mail" value="${uEsc(F.q)}">
+      <select id="uFPerf" class="ro-ok" aria-label="Filtrar por perfil"><option value="">Todos os perfis</option>${Object.entries(PERFIL_NOME).map(([v, t]) => `<option value="${v}" ${F.perfil === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+      <select id="uFSit" class="ro-ok" aria-label="Filtrar por situação"><option value="">Todas as situações</option>${SITS.map(v => `<option value="${v}" ${F.sit === v ? "selected" : ""}>${(SIT[v] || [v])[0]}</option>`).join("")}</select>
+      <span class="mun" id="uCont" aria-live="polite"></span></div>
+    <div class="tbl" style="max-height:none"><table class="utab"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th aria-hidden="true"></th></tr></thead><tbody id="uTBody"></tbody></table></div>`;
+  const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const desenhar = () => {
+    const q = norm(F.q);
+    const L = outros.filter(u => (!q || norm(u.nome).includes(q) || norm(u.email).includes(q)) && (!F.perfil || u.perfil === F.perfil) && (!F.sit || u.situacao === F.sit));
+    $("uCont").textContent = L.length === outros.length ? `${outros.length} usuários` : `${L.length} de ${outros.length} usuários`;
+    $("uTBody").innerHTML = L.map(u => {
       const eu = u.user_id === CTX.uid, s = SIT[u.situacao] || [u.situacao, "b-gray"], adm = ADM.has(u.user_id);
-      // 2.22: ícones com a descrição ao passar o mouse (no celular, escrita embaixo)
-      const acao = `<div class="acoes uacoes">${ibU("x", "editar", "editar", "Editar")}`
-        + (!eu && u.situacao === "aprovado" && u.email ? ibU("x", "senha", "senha", "Enviar link de nova senha", "", "Enviar link de nova senha: o usuário recebe por e-mail um link para criar uma senha nova") : "")
-        + (u.perfil === "gmap" && u.situacao === "aprovado" ? (adm ? ibU("x", "admin", "adminmenos", "Retirar administrador", "", "Retirar administrador: deixa de alterar Planilha, Empresas, Modelo, Configurações e Usuários")
-                                                               : ibU("x", "admin", "adminmais", "Tornar administrador", "", "Tornar administrador: passa a alterar Planilha, Empresas, Modelo, Configurações e Usuários")) : "")
-        + (eu ? '<span class="mun">você</span>' : adm ? "" : (u.situacao === "aprovado" ? ibU("a", "bloquear", "bloquear", "Bloquear", "no", "Bloquear: retira o acesso na hora") : ibU("a", "reativar", "reativar", "Reativar"))
-        + ibU("x", "excluir", "excluir", "Excluir", "no")) + "</div>";
-      return `<tr data-id="${u.user_id}"><td class="esc">${uEsc(u.nome || "")}</td><td>${uEsc(u.email)}</td><td>${uPerfilTxt(u)}${adm ? ' <span class="badge b-info" title="Altera Planilha, Empresas, Modelo da O.S., Configurações e Usuários">Administrador</span>' : ""}${u.empresa ? "<div class='mun'>" + uEsc(u.empresa) + "</div>" : ""}</td>
-        <td><span class="badge ${s[1]}">${s[0]}</span></td><td>${uData(u.ultimo_acesso)}</td><td>${u.decidido_em ? uData(u.decidido_em) : ""}</td><td>${acao}</td></tr>`;
-    }).join("")}</tbody></table>`;
+      return `<tr class="urow" data-id="${u.user_id}" tabindex="0" role="button" aria-label="Abrir a ficha de ${uEsc(u.nome || u.email)}">
+        <td class="esc">${uEsc(u.nome || "")}</td><td>${uEsc(u.email)}</td>
+        <td>${uPerfilTxt(u)}${u.perfil === "empresa" && u.empresa ? "<div class='mun'>" + uEsc(u.empresa) + "</div>" : ""}${adm || eu ? `<div class="ubad">${adm ? '<span class="badge b-info">Administrador</span>' : ""}${eu ? '<span class="badge b-gray">Você</span>' : ""}</div>` : ""}</td><td><span class="badge ${s[1]}">${s[0]}</span></td><td>${uData(u.ultimo_acesso)}</td>
+        <td class="uchev" aria-hidden="true">${UI.icone("proxima")}</td></tr>`; }).join("") || '<tr><td colspan="6" class="empty">Nenhum usuário com esse filtro.</td></tr>';
+    $("uTBody").querySelectorAll("tr.urow").forEach(tr => { tr.onclick = () => abrirFicha(tr.dataset.id);
+      tr.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirFicha(tr.dataset.id); } }; });
+  };
+  $("uBusca").oninput = () => { F.q = $("uBusca").value; desenhar(); };
+  $("uFPerf").onchange = () => { F.perfil = $("uFPerf").value; desenhar(); };
+  $("uFSit").onchange = () => { F.sit = $("uFSit").value; desenhar(); };
+  desenhar();
 
   const porId = id => data.find(u => u.user_id === id);
-  const recarregar = async msg => { await renderUsuarios(CTX); contarPendentes(CTX); if (msg) $("uMsg").textContent = msg; };
-  document.querySelectorAll("#uTodos button[data-x], #uPend button[data-x]").forEach(b => b.onclick = async () => {
+  const recarregar = async msg => { await renderUsuarios(CTX); contarPendentes(CTX); if (msg) { $("uMsg").textContent = msg; if (UI.aviso) UI.aviso(msg, "ok"); } };
+
+  // ficha do usuário (painel lateral)
+  function fecharFicha() { const d = $("uFicha"); if (d) d.classList.remove("on"); window.__uFichaId = null; }
+  function abrirFicha(id) {
+    const u = porId(id); if (!u) return fecharFicha();
+    window.__uFichaId = id;
+    let d = $("uFicha");
+    if (!d) { d = document.createElement("div"); d.id = "uFicha"; d.className = "drawer ufi"; d.innerHTML = '<div class="panel" role="dialog" aria-modal="true" aria-labelledby="uFT"></div>'; document.body.appendChild(d);
+      UI.fundoFecha(d, fecharFicha); document.addEventListener("keydown", e => { if (e.key === "Escape" && d.classList.contains("on") && !document.querySelector("#dlg.on, #cfm.on, #alr.on")) fecharFicha(); }); }
+    const eu = u.user_id === CTX.uid, s = SIT[u.situacao] || [u.situacao, "b-gray"], adm = ADM.has(u.user_id);
+    const linha = (k, v) => v ? `<div>${k}</div><div>${v}</div>` : "";
+    const acao = (x, ic, tit, desc, cls) => `<button type="button" class="uacao ${cls || ""}" data-fx="${x}">${UI.icone(ic)}<span><b>${tit}</b><small>${desc}</small></span></button>`;
+    let cad = "", ace = "", nota = "";
+    if (souAdmin) {
+      cad = acao("editar", "editar", "Editar", "Nome, perfil, empresa e função.")
+        + (!eu && u.situacao === "aprovado" && u.email ? acao("senha", "senha", "Enviar link de nova senha", "A pessoa recebe por e-mail um link para criar uma senha nova. A senha atual vale até ser trocada.") : "")
+        + (u.perfil === "gmap" && u.situacao === "aprovado" ? (adm ? acao("admin", "adminmenos", "Retirar administrador", "Continua na gerência, mas só consulta Planilha, Empresas, Modelo, Configurações e Usuários.")
+                                                                   : acao("admin", "adminmais", "Tornar administrador", "Passa a alterar Planilha, Empresas, Modelo, Configurações e Usuários.")) : "");
+      if (eu) nota = "Você não pode bloquear nem excluir o seu próprio acesso.";
+      else if (adm) nota = "Para bloquear ou excluir um administrador, retire antes a marca de administrador.";
+      else ace = (u.situacao === "aprovado" ? acao("bloquear", "bloquear", "Bloquear", "Retira o acesso na hora. Dá para reativar depois.", "no") : acao("reativar", "reativar", "Reativar", "Devolve o acesso com o mesmo perfil."))
+        + acao("excluir", "excluir", "Excluir", "Apaga o login e o cadastro. Não dá para desfazer.", "no");
+    }
+    d.querySelector(".panel").innerHTML = `<div class="dhead"><div><h2 id="uFT">${uEsc(u.nome || u.email)}</h2><div class="sub">${uEsc(u.email)}</div>
+        <div class="ufbad"><span class="badge ${s[1]}">${s[0]}</span>${adm ? '<span class="badge b-info">Administrador</span>' : ""}${eu ? '<span class="badge b-gray">Você</span>' : ""}</div></div>
+        <button type="button" class="btn ro-ok" id="uFX">Fechar</button></div>
+      <div class="dl">${linha("Perfil", uEsc(PERFIL_NOME[u.perfil] || u.perfil))}${linha("Empresa", u.perfil === "empresa" ? uEsc(u.empresa || "") : "")}
+        ${linha("Empresas que acompanha", u.perfil === "consultivo" ? uEsc(uEmpsTxt(u)) : "")}${linha("Função", uEsc(u.funcao || ""))}
+        ${linha("Cadastro em", uData(u.criado_em))}${linha("Decidido em", u.decidido_em ? uData(u.decidido_em) : "")}${linha("Último acesso", uData(u.ultimo_acesso))}</div>
+      ${souAdmin ? `<h3 class="ufh">Cadastro</h3><div class="uacoes2">${cad}</div>${ace ? `<h3 class="ufh">Acesso</h3><div class="uacoes2">${ace}</div>` : ""}${nota ? `<div class="mun ufnota">${nota}</div>` : ""}`
+                 : UI.faixaLeitura()}`;
+    d.classList.add("on");
+    $("uFX").onclick = fecharFicha;
+    d.querySelectorAll("[data-fx]").forEach(b => b.onclick = async () => {
+      const x = b.dataset.fx;
+      if (x === "editar") return editarUsuario(CTX, u, empresas, recarregar);
+      if (x === "senha") return enviarLinkUsuario(u, b);
+      if (x === "admin") return marcarAdmin(CTX, u, !adm, recarregar);
+      if (x === "excluir") return excluirUsuario(CTX, u, async m => { fecharFicha(); await recarregar(m); });
+      return decidir(x, u.user_id, u.nome || u.email, null, null, b);
+    });
+    setTimeout(() => $("uFX") && $("uFX").focus(), 30);
+  }
+
+  document.querySelectorAll("#uPend button[data-x]").forEach(b => b.onclick = async () => {
     const u = porId(b.closest("tr").dataset.id); if (!u) return;
     if (b.dataset.x === "editar") return editarUsuario(CTX, u, empresas, recarregar);
-    if (b.dataset.x === "senha") return enviarLinkUsuario(u, b);
-    if (b.dataset.x === "admin") return marcarAdmin(CTX, u, !ADM.has(u.user_id), recarregar);
-    return excluirUsuario(CTX, u, recarregar);
   });
   document.querySelectorAll('#uPend select[data-f="perfil"]').forEach(sel => sel.onchange = () => {
     sel.closest("tr").querySelector('select[data-f="empresa"]').hidden = sel.value !== "empresa";
   });
-  document.querySelectorAll("#v-usr button[data-a]").forEach(b => b.onclick = async () => {
+  document.querySelectorAll("#uPend button[data-a]").forEach(b => b.onclick = async () => {
     const tr = b.closest("tr"), id = tr.dataset.id, acao = b.dataset.a;
     const nome = tr.querySelector(".esc").textContent || tr.children[1].textContent;
     let perfil = null, empresa = null;
@@ -75,16 +129,20 @@ async function renderUsuarios(CTX) {
       empresa = tr.querySelector('select[data-f="empresa"]').value || null;
       if (perfil === "empresa" && !empresa) return UI.alerta({ titulo: "Selecione a empresa", itens: "Para aprovar como Empresa, escolha a empresa na linha do usuário.", campos: [tr.querySelector('select[data-f="empresa"]')] });
     }
+    return decidir(acao, id, nome, perfil, empresa, b);
+  });
+  async function decidir(acao, id, nome, perfil, empresa, b) {
     const textos = { aprovar: `Aprovar o acesso de ${nome} como ${PERFIL_NOME[perfil]}${empresa ? " (" + empresa + ")" : ""}?`,
       recusar: `Recusar o pedido de ${nome}?`, bloquear: `Bloquear o acesso de ${nome}? O bloqueio vale na hora.`, reativar: `Reativar o acesso de ${nome}?` };
     if (!(await UI.confirmar({ titulo: textos[acao], botao: { aprovar: "Aprovar", recusar: "Recusar", bloquear: "Bloquear", reativar: "Reativar" }[acao], perigo: acao === "recusar" || acao === "bloquear" }))) return;
     b.disabled = true;
     const { error: e } = await CTX.sb.rpc("decidir_usuario", { p_usuario: id, p_acao: acao, p_perfil: perfil, p_empresa: empresa });
-    if (e) { $("uMsg").textContent = "Não foi possível concluir: " + e.message; b.disabled = false; return; }
-    await renderUsuarios(CTX);
-    contarPendentes(CTX);
-  });
+    if (e) { $("uMsg").textContent = "Não foi possível concluir: " + e.message; b.disabled = false; return UI.alerta({ titulo: "Não foi possível concluir", itens: e.message }); }
+    await recarregar({ aprovar: `Acesso de ${nome} aprovado.`, recusar: `Pedido de ${nome} recusado.`, bloquear: `${nome} foi bloqueado(a).`, reativar: `${nome} foi reativado(a).` }[acao]);
+  }
   if (!souAdmin) UI.somenteLeitura($("v-usr"));
+  // reabre a ficha que estava aberta, com os dados atualizados
+  if (window.__uFichaId) abrirFicha(window.__uFichaId);
 }
 
 // 2.13: dar ou retirar a marca de administrador (o banco impede ficar sem nenhum)
@@ -111,6 +169,7 @@ async function enviarLinkUsuario(u, b) {
   const erro = await window.enviarLinkSenha(u.email);
   if (erro) { document.getElementById("uMsg").textContent = erro; b.disabled = false; return; }
   document.getElementById("uMsg").textContent = `Link de nova senha enviado para ${u.email}.`;
+  if (UI.aviso) UI.aviso(`Link de nova senha enviado para ${u.email}.`, "ok");
   setTimeout(() => { b.disabled = false; }, 60000);
 }
 

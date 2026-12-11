@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/logo-seduc.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2.25.0">
+<link rel="stylesheet" href="style.css?v=2.26.0">
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -141,7 +141,7 @@
       </div>
       <div class="card" id="emAtCard"><h3>Em atendimento por empresa</h3><div class="d">O.S. em aberto que a empresa marcou como em atendimento, com a previsão informada. Clique num número para ver as O.S. na Fila.</div><div id="emAt"></div></div>
       <div class="grid2">
-        <div class="card"><h3>Emitidas x atendidas por mês</h3><div class="d">Mês de criação e mês de atendimento</div><div class="chartbox"><canvas id="c2"></canvas></div></div>
+        <div class="card"><h3>Emitidas x atendidas por mês</h3><div class="d">Barras: mês de criação e mês de atendimento · Linha laranja: O.S. em aberto no fim de cada mês (eixo da direita)</div><div class="chartbox"><canvas id="c2"></canvas></div></div>
         <div class="card"><div class="lateh"><h3>Maiores atrasos em aberto</h3><label class="latesel">Ver por <select id="lateBy" class="usel"><option value="os">O.S.</option><option value="escola">Escola</option><option value="gre">GRE</option><option value="mun">Município</option></select></label></div><div class="d" id="lateD">O.S. vencidas com mais dias de atraso</div><div id="late"></div></div>
       </div>
     </section>
@@ -169,7 +169,7 @@
     <section id="v-usr" hidden>
       <div class="lerr" id="uMsg" style="margin-bottom:8px"></div>
       <div class="card" style="margin-bottom:12px"><h3 id="uPendT">Pedidos de acesso</h3><div class="d">Confira se a pessoa e o e-mail são de quem dizem ser. Ajuste o perfil ou a empresa antes de aprovar, se necessário.</div><div id="uPend"></div></div>
-      <div class="card"><h3>Usuários cadastrados</h3><div class="d">Bloquear retira o acesso na hora. Todas as decisões ficam registradas.</div><div class="tbl" style="max-height:none" id="uTodos"></div></div>
+      <div class="card"><h3>Usuários cadastrados</h3><div class="d">Clique em um usuário para ver a ficha e as ações. Todas as decisões ficam registradas.</div><div id="uTodos"></div></div>
     </section>
 
     <section id="v-fila" hidden>
@@ -210,15 +210,15 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="config.js?v=2.25.0"></script>
-<script src="ui.js?v=2.25.0"></script>
-<script src="painel.js?v=2.25.0"></script>
-<script src="usuarios.js?v=2.25.0"></script>
-<script src="emissao.js?v=2.25.0"></script>
-<script src="fiscalizacao.js?v=2.25.0"></script>
-<script src="medicao.js?v=2.25.0"></script>
-<script src="feed.js?v=2.25.0"></script>
-<script src="sino.js?v=2.25.0"></script>
-<script src="app.js?v=2.25.0"></script>
+<script src="config.js?v=2.26.0"></script>
+<script src="ui.js?v=2.26.0"></script>
+<script src="painel.js?v=2.26.0"></script>
+<script src="usuarios.js?v=2.26.0"></script>
+<script src="emissao.js?v=2.26.0"></script>
+<script src="fiscalizacao.js?v=2.26.0"></script>
+<script src="medicao.js?v=2.26.0"></script>
+<script src="feed.js?v=2.26.0"></script>
+<script src="sino.js?v=2.26.0"></script>
+<script src="app.js?v=2.26.0"></script>
 </body>
 </html>

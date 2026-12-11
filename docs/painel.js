@@ -121,6 +121,7 @@ function buildFilters(){
   if($("xEsc")) $("xEsc").onclick=()=>{delete FV.escola;delete FV.escolaNome;buildFilters();page=0;render()};
   if($("xComp")) $("xComp").onclick=()=>{delete FV.semComp;buildFilters();page=0;render()};
 }
+function filtradoSemPeriodo(){ const sv=FV; FV=Object.assign({},FV); delete FV.de; delete FV.ate; try { return filtered(); } finally { FV=sv; } }
 function filtered(){
   return base().filter(o=>{
     for(const k of ["emp","gre","mun","status","prio"]) if(FV[k] && o[k]!==FV[k]) return false;
@@ -221,11 +222,18 @@ function renderGeral(L){
   // gráfico 2: mensal
   const mk=s=>s?s.slice(0,7):null; const ms=[...new Set(L.map(o=>mk(o.criada)).concat(L.map(o=>mk(o.atend))).filter(Boolean))].sort();
   const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+  // base do backlog: mesmos filtros, menos o período; sem canceladas, em revisão, sem data de criação ou atendidas sem data de atendimento
+  const BKL=filtradoSemPeriodo().filter(o=>!o.revisao&&o.criada&&o.status!=="Cancelada"&&!(o.status==="Atendida"&&!o.atend));
   ch2&&ch2.destroy();
   ch2=new Chart($("c2"),{type:"bar",data:{labels:ms.map(m=>MES[+m.slice(5)-1]+"/"+m.slice(2,4)),datasets:[
     {label:"Emitidas",backgroundColor:"#A9C1E3",data:ms.map(m=>L.filter(o=>mk(o.criada)===m&&o.status!=="Cancelada").length)},
-    {label:"Atendidas",backgroundColor:"#034EA2",data:ms.map(m=>L.filter(o=>o.status==="Atendida"&&mk(o.atend)===m).length)}]},
-    options:{maintainAspectRatio:false,plugins:{legend:{position:"top",align:"start"}},scales:{x:{grid:{display:false}},y:{grid:{color:"#EEF1F3"}}}}});
+    {label:"Atendidas",backgroundColor:"#034EA2",data:ms.map(m=>L.filter(o=>o.status==="Atendida"&&mk(o.atend)===m).length)},
+    // 2.26: backlog no fim de cada mês, contando todo o histórico (os demais filtros valem; o de período não corta o saldo anterior)
+    {type:"line",label:"Backlog",yAxisID:"y2",borderColor:"#F28C00",backgroundColor:"#F28C00",borderWidth:2.5,pointRadius:3,pointHoverRadius:5,tension:0,order:-1,
+      data:ms.map(m=>BKL.filter(o=>mk(o.criada)<=m&&!(o.status==="Atendida"&&mk(o.atend)<=m)).length)}]},
+    options:{maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{position:"top",align:"start"}},
+      scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:"#EEF1F3"},title:{display:true,text:"No mês"}},
+        y2:{position:"right",beginAtZero:true,grid:{display:false},ticks:{color:"#B86A00"},title:{display:true,text:"Backlog",color:"#B86A00"}}}}});
 
   // maiores atrasos: por O.S. ou agrupado por escola, GRE ou município
   const lateBy=$("lateBy").value, venc=open.filter(o=>o.sp==="Vencida");

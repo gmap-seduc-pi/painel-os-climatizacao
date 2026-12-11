@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.26.0] - 2026-12-11
+
+Só o site muda (sem migração).
+
+### Adicionado
+- **Linha laranja do backlog** no gráfico "Emitidas x atendidas por mês" (Visão geral), com eixo próprio à direita: quantas O.S. estavam em aberto no fim de cada mês. Conta todo o histórico, então com o filtro de período a linha já começa com o saldo que veio de antes; os demais filtros (empresa, GRE, município, prioridade etc.) valem. Ficam de fora as canceladas (a data do cancelamento não é guardada), as que estão em revisão, as sem data de criação e as atendidas sem data de atendimento.
+
+### Alterado
+- **Usuários cadastrados mais limpo.** As linhas não têm mais botões: mostram nome, e-mail, perfil (com as marcas Administrador e Você), situação e último acesso. Clicar na linha (ou Enter pelo teclado) abre a **ficha do usuário** ao lado, com todos os dados e as ações agrupadas em **Cadastro** (Editar, Enviar link de nova senha, Tornar ou Retirar administrador) e **Acesso** (Bloquear ou Reativar, Excluir), cada uma com a explicação do efeito. A ficha continua aberta e atualizada depois de cada ação.
+- **Busca e filtros** no topo do bloco: por nome ou e-mail (ignora acentos e maiúsculas), por perfil e por situação, com a contagem de usuários exibidos. Quem só consulta também pode buscar e abrir a ficha, sem ações.
+
 ## [2.25.0] - 2026-12-11
 
 Só o site muda (sem migração).
