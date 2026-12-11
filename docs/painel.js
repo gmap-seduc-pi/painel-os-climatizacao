@@ -658,7 +658,7 @@ $("mExp").querySelectorAll("button[data-x]").forEach(b=>b.onclick=()=>exp(b.data
 // ---------- navegação ----------
 const VIEWS=["feed","geral","fila","aprov","nova","fisc","med","fat","planilha","aud","emp","modelo","cfg","usr"];
 const SEMFILTRO=["feed","usr","aprov","nova","emp","modelo","planilha","fisc","med","fat","cfg"];
-const GRUPO_CONF=["fisc","med","planilha","aud","emp","modelo","cfg"];
+const GRUPO_CONF=["fisc","med","planilha","aud","emp","modelo","usr","cfg"];
 function setView(v,arg){view=v; document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.v===v)); $("tConf").classList.toggle("on",GRUPO_CONF.includes(v)); fecharConf(); VIEWS.forEach(x=>$("v-"+x).hidden=v!==x); $("filters").hidden=$("fTog").hidden=$("fres").hidden=SEMFILTRO.includes(v); page=0; render(arg); window.scrollTo(0,0)}
 // trocar de aba pergunta antes se houver formulário preenchido (O.S. ou modelo)
 document.querySelectorAll(".tab[data-v]").forEach(t=>t.onclick=async()=>{ const v=t.dataset.v; fecharConf(); if(v===view) return; if(!(await EMI.podeSair(view))) return; if(view==="cfg"&&!(await FIS.podeSairConfig())) return; setView(v); });
@@ -693,7 +693,7 @@ const CONSULTIVO = perfil==="dir";
 // Faturamento (2.14): aba principal para a empresa; para a equipe e o consultivo fica no menu da engrenagem
 // 2.21: o menu é organizado em grupos: 1) Fiscalização, Medição; 2) Faturamento; 3) Auditoria, Planilha, Empresas, Modelo, Configurações
 (()=>{ const m=$("mConf"), t=v=>document.querySelector(`.tab[data-v="${v}"]`), sep=()=>{ const h=document.createElement("div"); h.className="msep"; h.setAttribute("role","separator"); return h; };
-  const ordem=[...(CONSULTIVO?[]:["fisc","med"]), "|", ...(perfil.startsWith("emp:")?[]:["fat"]), "|", "aud","planilha","emp","modelo","cfg"];
+  const ordem=[...(CONSULTIVO?[]:["fisc","med"]), "|", ...(perfil.startsWith("emp:")?[]:["fat"]), "|", "aud","planilha","emp","modelo","usr","cfg"];
   ordem.forEach(v=>m.appendChild(v==="|"?sep():t(v))); })();
 // separador só aparece entre grupos que têm algum item visível
 function ajustarSeps(){ const m=$("mConf"); let antes=false, pend=null;
@@ -703,7 +703,7 @@ function ajustarSeps(){ const m=$("mConf"); let antes=false, pend=null;
 const ABAS = {fisc:EQUIPE||CONSULTIVO, med:EQUIPE||CONSULTIVO, fat:true, cfg:GMAP, aud:GMAP, usr:GMAP, aprov:EQUIPE&&EMISSAO, nova:EQUIPE&&EMISSAO, planilha:GMAP&&OBSERVANDO, emp:EQUIPE, modelo:GMAP};
 Object.entries(ABAS).forEach(([v,ok])=>document.querySelector(`.tab[data-v="${v}"]`).hidden=!ok);
 ajustarSeps();
-document.querySelector('.tab[data-v="usr"]').innerHTML=UI.icone("usuarios"); atualizarConf();
+document.querySelector('.tab[data-v="usr"]').textContent="Usuários"; atualizarConf();
 if(GMAP) contarPendentes(CTX);
 // recarrega os dados do banco depois de cada ação e redesenha a tela atual
 // tempo real: o app chama isto quando outra pessoa muda algo; o detalhe aberto ganha um aviso em vez de mudar sozinho
