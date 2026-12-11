@@ -467,7 +467,8 @@ const ACAO_TXT=a=>{ a=String(a||""); return a.charAt(0).toUpperCase()+a.slice(1)
 const recente=(o,min)=>o.movimentada_em&&Date.now()-Date.parse(o.movimentada_em)<=min*6e4;
 function ordUsuario(a,b){
   if(!ORD && REC) return String(b.movimentada_em||"").localeCompare(String(a.movimentada_em||""));   // filtro de movimentação: mais recentes primeiro
-  if(!ORD) return ordFila(a,b);
+  // 2.22: para a empresa, na ordem padrão as O.S. novas (que ninguém da empresa abriu) vêm primeiro
+  if(!ORD){ const na=novaEmp(a), nb=novaEmp(b); if(na!==nb) return na?-1:1; return ordFila(a,b); }
   const f=ORD_COL[ORD.c].f, x=f(a), y=f(b);
   if(x==null||y==null) return x==null&&y==null?ordFila(a,b):x==null?1:-1;   // sem valor vai sempre para o fim
   const r=typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"pt-BR",{numeric:true,sensitivity:"base"});
