@@ -4,6 +4,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.22.0] - 2026-12-11
+
+Só o site muda (sem migração).
+
+### Alterado
+- **Usuários: ações como ícones.** Editar, Enviar link de nova senha, Tornar/Retirar administrador, Bloquear, Reativar e Excluir (e Aprovar, Editar e Recusar nos pedidos de acesso) viram botões de ícone, com a descrição ao passar o mouse; no celular, a descrição aparece escrita embaixo do ícone. Bloquear e Excluir continuam em vermelho.
+- **Fila da empresa: O.S. novas primeiro.** Na ordem padrão, as O.S. que ninguém da empresa abriu ainda (as do contador da aba Fila) aparecem no topo, com o selo "Nova".
+
 ## [2.21.0] - 2026-12-10
 
 Só o site muda (sem migração).
