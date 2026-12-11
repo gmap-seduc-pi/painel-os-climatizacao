@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/logo-seduc.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2.22.0">
+<link rel="stylesheet" href="style.css?v=2.24.0">
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -115,10 +115,12 @@
       <button class="tab" data-v="med" hidden>Medição</button>
       <button class="tab" data-v="fat" hidden>Faturamento</button>
       <span class="tabs-fim">
+        <button type="button" class="tab tabi" id="tSino" aria-haspopup="dialog" aria-expanded="false" aria-controls="pSino" aria-label="Notificações" data-tip="Notificações" hidden></button>
         <button type="button" class="tab tabi" id="tConf" aria-haspopup="menu" aria-expanded="false" aria-controls="mConf" aria-label="Administração" data-tip="Administração" hidden></button>
         <button type="button" class="tab tabi" data-v="usr" aria-label="Usuários" data-tip="Usuários" hidden></button>
       </span>
     </div>
+    <div class="tmenu sino" id="pSino" role="dialog" aria-label="Notificações" hidden></div>
     <div class="tmenu" id="mConf" role="menu" aria-label="Administração" hidden>
       <button type="button" class="tab" data-v="planilha" role="menuitem" hidden>Planilha</button>
       <button type="button" class="tab" data-v="aud" role="menuitem" hidden>Auditoria dos dados</button>
@@ -208,14 +210,15 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="config.js?v=2.22.0"></script>
-<script src="ui.js?v=2.22.0"></script>
-<script src="painel.js?v=2.22.0"></script>
-<script src="usuarios.js?v=2.22.0"></script>
-<script src="emissao.js?v=2.22.0"></script>
-<script src="fiscalizacao.js?v=2.22.0"></script>
-<script src="medicao.js?v=2.22.0"></script>
-<script src="feed.js?v=2.22.0"></script>
-<script src="app.js?v=2.22.0"></script>
+<script src="config.js?v=2.24.0"></script>
+<script src="ui.js?v=2.24.0"></script>
+<script src="painel.js?v=2.24.0"></script>
+<script src="usuarios.js?v=2.24.0"></script>
+<script src="emissao.js?v=2.24.0"></script>
+<script src="fiscalizacao.js?v=2.24.0"></script>
+<script src="medicao.js?v=2.24.0"></script>
+<script src="feed.js?v=2.24.0"></script>
+<script src="sino.js?v=2.24.0"></script>
+<script src="app.js?v=2.24.0"></script>
 </body>
 </html>

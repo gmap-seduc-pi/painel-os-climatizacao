@@ -4,6 +4,26 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.24.0] - 2026-12-11
+
+**Exige a migração 021** no Supabase (só acrescenta duas tabelas e funções).
+
+### Adicionado
+- **Notificações (sino).** Ícone de sino ao lado da engrenagem, para todos os perfis, com o número de não lidas. A lista mostra título, mensagem, quem enviou e quando; clicar marca como lida, e há "Marcar todas como lidas".
+- **Enviar notificação (toda a gerência).** "Nova notificação" no sino: para todos, para um perfil inteiro (empresas, técnicos, Consultivo ou gerência) para os usuários de uma empresa (ex.: todos da Classe A) ou para um usuário específico; título, mensagem, "Importante" e data opcional até quando aparece.
+- **Importantes:** além do sino, abrem numa janela quando a pessoa entra no sistema, fechada com "Li".
+- **Acompanhamento:** em Enviadas, cada notificação mostra para quem foi e "Lida por X de Y", com a lista de quem leu e quem não leu. "Encerrar" tira a notificação do sino de todos; ela continua nas enviadas.
+- Quem for aprovado depois também passa a ver as notificações ainda ativas para "todos" ou para o perfil dele.
+
+## [2.23.0] - 2026-12-11
+
+Só o site muda (sem migração).
+
+### Alterado
+- **PDF da O.S.:** deixam de sair a justificativa de empresa fora da área sugerida, "Aberta pela empresa" e "Situação do prazo". Continuam no detalhe da O.S. no sistema.
+- **"A vencer" passa a ser em até 5 dias** (era 3): vale para o cartão da Visão geral, o selo e o filtro de situação do prazo e o cartão "Em atendimento".
+- **Em atendimento para a empresa:** a empresa também vê o quadro, no singular ("Suas O.S. em atendimento", sem a coluna Empresa), com um texto que incentiva a marcar as O.S. em andamento.
+
 ## [2.22.0] - 2026-12-11
 
 Só o site muda (sem migração).
