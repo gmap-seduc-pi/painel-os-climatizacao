@@ -793,3 +793,8 @@ table.emat tfoot th{background:transparent;font-size:inherit;color:var(--ink);te
 /* 2.21: grupos no menu da engrenagem */
 .tmenu .msep{height:1px;background:var(--line);margin:6px 8px}
 .tmenu .msep[hidden]{display:none}
+
+/* 2.22: ações da aba Usuários como ícones */
+.uacoes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.uacoes .mun{align-self:center;padding:0 4px}
+@media (hover:none){.uacoes .ib{height:auto;min-height:52px;padding:6px 8px}.uacoes .ib .ibt{display:block}}

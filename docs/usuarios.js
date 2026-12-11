@@ -37,14 +37,19 @@ async function renderUsuarios(CTX) {
   $("uPendT").textContent = `Pedidos de acesso (${pend.length})`;
   $("uPend").innerHTML = pend.length ? `<div class="tbl" style="max-height:none"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Empresa</th><th>Pedido em</th><th></th></tr></thead><tbody>${
     pend.map(u => `<tr data-id="${u.user_id}"><td class="esc">${uEsc(u.nome || "")}</td><td>${uEsc(u.email)}</td><td>${selPerfil(u)}${u.funcao ? `<div class="mun">Função informada: ${uEsc(u.funcao)}</div>` : ""}${u.perfil === "consultivo" ? `<div class="mun">Empresas pedidas: ${uEsc(uEmpsTxt(u))}</div>` : ""}</td><td>${selEmp(u)}</td><td>${uData(u.criado_em)}</td>
-      <td><div class="acoes"><button class="btn ok" data-a="aprovar">Aprovar</button><button class="btn" data-x="editar">Editar</button><button class="btn no" data-a="recusar">Recusar</button></div></td></tr>`).join("")}</tbody></table></div>`
+      <td><div class="acoes uacoes">${ibU("a", "aprovar", "aprovar", "Aprovar", "ok")}${ibU("x", "editar", "editar", "Editar")}${ibU("a", "recusar", "recusar", "Recusar", "no")}</div></td></tr>`).join("")}</tbody></table></div>`
     : '<div class="empty">Nenhum pedido aguardando aprovação.</div>';
 
   $("uTodos").innerHTML = `<table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th>Último acesso</th><th>Decidido em</th><th></th></tr></thead><tbody>${
     outros.map(u => {
       const eu = u.user_id === CTX.uid, s = SIT[u.situacao] || [u.situacao, "b-gray"], adm = ADM.has(u.user_id);
-      const acao = `<div class="acoes"><button class="btn" data-x="editar">Editar</button>` + (!eu && u.situacao === "aprovado" && u.email ? '<button class="btn" data-x="senha" title="Envia ao e-mail do usuário um link para criar uma senha nova">Enviar link de nova senha</button>' : "") + (u.perfil === "gmap" && u.situacao === "aprovado" ? `<button class="btn" data-x="admin" title="${adm ? "Deixa de alterar Planilha, Empresas, Modelo, Configurações e Usuários" : "Passa a alterar Planilha, Empresas, Modelo, Configurações e Usuários"}">${adm ? "Retirar administrador" : "Tornar administrador"}</button>` : "") + (eu ? '<span class="mun">você</span>' : adm ? "" : (u.situacao === "aprovado" ? '<button class="btn no" data-a="bloquear">Bloquear</button>' : '<button class="btn" data-a="reativar">Reativar</button>')
-        + '<button class="btn no" data-x="excluir">Excluir</button>') + "</div>";
+      // 2.22: ícones com a descrição ao passar o mouse (no celular, escrita embaixo)
+      const acao = `<div class="acoes uacoes">${ibU("x", "editar", "editar", "Editar")}`
+        + (!eu && u.situacao === "aprovado" && u.email ? ibU("x", "senha", "senha", "Enviar link de nova senha", "", "Enviar link de nova senha: o usuário recebe por e-mail um link para criar uma senha nova") : "")
+        + (u.perfil === "gmap" && u.situacao === "aprovado" ? (adm ? ibU("x", "admin", "adminmenos", "Retirar administrador", "", "Retirar administrador: deixa de alterar Planilha, Empresas, Modelo, Configurações e Usuários")
+                                                               : ibU("x", "admin", "adminmais", "Tornar administrador", "", "Tornar administrador: passa a alterar Planilha, Empresas, Modelo, Configurações e Usuários")) : "")
+        + (eu ? '<span class="mun">você</span>' : adm ? "" : (u.situacao === "aprovado" ? ibU("a", "bloquear", "bloquear", "Bloquear", "no", "Bloquear: retira o acesso na hora") : ibU("a", "reativar", "reativar", "Reativar"))
+        + ibU("x", "excluir", "excluir", "Excluir", "no")) + "</div>";
       return `<tr data-id="${u.user_id}"><td class="esc">${uEsc(u.nome || "")}</td><td>${uEsc(u.email)}</td><td>${uPerfilTxt(u)}${adm ? ' <span class="badge b-info" title="Altera Planilha, Empresas, Modelo da O.S., Configurações e Usuários">Administrador</span>' : ""}${u.empresa ? "<div class='mun'>" + uEsc(u.empresa) + "</div>" : ""}</td>
         <td><span class="badge ${s[1]}">${s[0]}</span></td><td>${uData(u.ultimo_acesso)}</td><td>${u.decidido_em ? uData(u.decidido_em) : ""}</td><td>${acao}</td></tr>`;
     }).join("")}</tbody></table>`;
@@ -96,6 +101,10 @@ async function marcarAdmin(CTX, u, dar, recarregar) {
 
 // gerência: envia ao usuário o link de redefinição de senha (o mesmo de "Esqueci minha senha").
 // A senha atual continua valendo até a pessoa criar a nova; a gerência não vê nem define a senha.
+// botão de ícone da aba Usuários (mantém data-a / data-x usados pelos tratadores)
+function ibU(attr, valor, ic, rotulo, classe, dica) {
+  return `<button type="button" class="ib ${classe || ""}" data-${attr}="${valor}" aria-label="${uEsc(rotulo)}" data-tip="${uEsc(dica || rotulo)}">${UI.icone(ic)}<span class="ibt">${uEsc(rotulo)}</span></button>`;
+}
 async function enviarLinkUsuario(u, b) {
   if (!(await UI.confirmar({ titulo: "Enviar link de nova senha?", texto: `${uEsc(u.nome || u.email)} vai receber em ${uEsc(u.email)} um link para criar uma senha nova. O link vale por 1 hora. A senha atual continua valendo até ser trocada.`, botao: "Enviar link" }))) return;
   b.disabled = true;
