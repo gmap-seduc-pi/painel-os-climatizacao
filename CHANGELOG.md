@@ -4,6 +4,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.25.0] - 2026-12-11
+
+Só o site muda (sem migração).
+
+### Alterado
+- **Usuários dentro da engrenagem.** O ícone de Usuários sai do cabeçalho e vira o item "Usuários" no menu da engrenagem, entre "Modelo da O.S." e "Configurações", para quem já tinha acesso. Os pedidos de acesso pendentes aparecem no item e somam no número da engrenagem.
+- **Minha conta e Sair como ícones** também no computador (pessoa e porta de saída), com a descrição ao passar o mouse.
+
 ## [2.24.0] - 2026-12-11
 
 **Exige a migração 021** no Supabase (só acrescenta duas tabelas e funções).
