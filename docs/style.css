@@ -825,3 +825,28 @@ table.avlt{width:100%}table.avlt td,table.avlt th{padding:7px 10px;font-size:13p
 
 /* 2.25: Minha conta e Sair como ícones também no computador */
 .user .btn.bico{min-height:40px;min-width:40px;display:inline-flex;align-items:center;justify-content:center;padding:6px 10px}
+
+/* 2.26: Usuários cadastrados (lista limpa, busca e ficha lateral) */
+.ubar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.ubar input[type=search]{flex:1 1 240px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.ubar select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;max-width:100%}
+.ubar .mun{margin-left:auto}
+.utab tr.urow{cursor:pointer}.utab tr.urow:hover td{background:#F6FAFB}
+.utab tr.urow:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.utab td .badge+.badge,.utab .esc .badge{margin-left:4px}
+.utab .uchev{width:28px;color:var(--muted);text-align:right}.utab .uchev svg{width:16px;height:16px;vertical-align:middle}
+.ufi .panel{width:min(480px,100%)}
+.ufi .sub{color:var(--muted);word-break:break-all}
+.ufbad{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ufi .dl{grid-template-columns:150px 1fr}
+.ufh{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:18px 0 8px}
+.uacoes2{display:flex;flex-direction:column;gap:8px}
+.uacao{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);cursor:pointer}
+.uacao:hover:not(:disabled){border-color:var(--brand);background:var(--soft)}
+.uacao svg{flex:0 0 18px;width:18px;height:18px;margin-top:2px;color:var(--brand)}
+.uacao span{display:flex;flex-direction:column;gap:2px}.uacao small{color:var(--muted);font-size:12px;line-height:1.35}
+.uacao.no svg,.uacao.no b{color:var(--bad)}.uacao.no:hover:not(:disabled){border-color:var(--bad);background:var(--badbg)}
+.uacao:disabled{opacity:.55;cursor:default}
+.ufnota{margin-top:12px}
+@media (max-width:700px){ .ufi .dl{grid-template-columns:1fr;gap:2px} .ufi .dl>div:nth-child(odd){color:var(--muted);font-size:12px;margin-top:6px} .ubar .mun{margin-left:0;width:100%} .utab .uchev{display:none} }
+.ubad{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}.ubad .badge{font-size:11px}

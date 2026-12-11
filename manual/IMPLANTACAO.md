@@ -125,7 +125,7 @@ A planilha continua sendo a fonte. O painel é só consulta. A separação por e
    - **Perfis:** gerência GMAP (tudo), técnico GMAP (solicita e acompanha O.S.), **Consultivo** (Diretoria, fiscais de contrato: consulta, exporta, confere e mantém o cadastro do contrato das empresas liberadas) e Empresa (só as próprias O.S.).
 5. **Primeiro usuário GMAP:** como ainda não há quem aprove, ele se cadastra pelo site e é aprovado uma única vez pelo SQL Editor (comando no fim de `supabase/scripts/usuarios.sql`).
 
-**Esqueceu a senha** (2.9.0): na tela de login, "Esqueci minha senha" envia ao e-mail do cadastro um link que vale por 1 hora e só pode ser usado uma vez. O link abre apenas a tela "Crie sua nova senha"; a pessoa só entra no painel depois de salvar a senha nova. A gerência também pode enviar o link pela tela **Usuários** ("Enviar link de nova senha"). A senha atual continua valendo até ser trocada. Em último caso, a gerência ainda pode definir uma senha temporária em **Authentication > Users**.
+**Esqueceu a senha** (2.9.0): na tela de login, "Esqueci minha senha" envia ao e-mail do cadastro um link que vale por 1 hora e só pode ser usado uma vez. O link abre apenas a tela "Crie sua nova senha"; a pessoa só entra no painel depois de salvar a senha nova. A gerência também pode enviar o link pela tela **Usuários**: clique no usuário para abrir a ficha e use "Enviar link de nova senha" (2.26.0). A senha atual continua valendo até ser trocada. Em último caso, a gerência ainda pode definir uma senha temporária em **Authentication > Users**.
 
 #### Configuração do envio de e-mail da recuperação (uma vez)
 O serviço de e-mail que vem com o Supabase só entrega para a equipe do projeto. A recuperação usa o Gmail da conta que já envia os avisos do painel:
