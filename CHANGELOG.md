@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.27.0] - 2026-12-14
+
+Só o site muda (sem migração).
+
+### Alterado
+- **Fila de O.S.:** as colunas **Criada** e **Prazo** deram lugar a **Splits** e **Serviços** (ordenáveis pelo cabeçalho). A data do prazo continua na dica da "Situação do prazo" (passe o mouse) e no detalhe da O.S.; ordenar por Criada ou Prazo continua possível em "Ordenar por". No celular, o cartão mostra "3 splits · Preventiva" numa linha própria, no lugar de "Prazo dd/mm/aaaa".
+
+### Testes
+- Nova pasta **`testes/`** no repositório, com tudo o que é preciso para testar e gerar a demonstração. O banco dos testes e da demo é montado com as **mesmas migrações** do Supabase (PostgreSQL rodando no Node e no navegador), então as regras de acesso testadas são as de produção. Só dados fictícios. Veja `testes/README.md`.
+- Cobertura inicial: permissões por perfil e fluxo da O.S. no banco (35 verificações), abertura da demo por perfil (9), a fila (23) e a abertura da demo em visualizadores restritos (3).
+
 ## [2.26.0] - 2026-12-11
 
 Só o site muda (sem migração).

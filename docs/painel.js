@@ -465,6 +465,8 @@ const ORD_COL={
   prio:{n:"Prioridade",f:o=>o.prio in PRIO_N?PRIO_N[o.prio]:null,a:"Urgente primeiro",z:"Normal primeiro"},
   cri:{n:"Criada",f:o=>o.criada||null,a:"mais antigas primeiro",z:"mais novas primeiro"},
   prz:{n:"Prazo",f:o=>o.prazo||null,a:"data mais antiga primeiro",z:"data mais recente primeiro"},
+  spl:{n:"Splits",f:o=>o.splits??null,a:"menos splits primeiro",z:"mais splits primeiro"},
+  srv:{n:"Serviços",f:o=>o.serv&&o.serv.length?svTxt(o):null,a:"A → Z",z:"Z → A"},
   sp:{n:"Situação do prazo",f:o=>o.atraso??null,a:"menos atrasadas primeiro",z:"mais atrasadas primeiro"},
   st:{n:"Status",f:o=>o.status||null,a:"A → Z",z:"Z → A"},
   mov:{n:"Última movimentação",f:o=>o.movimentada_em||null,a:"mais antigas primeiro",z:"mais recentes primeiro"}
@@ -528,11 +530,14 @@ function renderFila(){
   $("bPrintSel").disabled=!sel.size;
   const id=o=>String(o.id);
   $("tb").tBodies[0].innerHTML = P.length ? P.map(o=>{
-    const pz = o.sp==="Vencida" ? `<span class="badge b-bad">Vencida há ${nf(o.atraso)} d</span>` : o.sp==="A vencer" ? `<span class="badge b-warn">Vence em ${nf(-o.atraso)} d</span>` : `<span class="badge ${SPB[o.sp]}">${o.sp}</span>`;
+    // 2.27: o prazo saiu da tabela; a data continua na dica da situação do prazo e no detalhe da O.S.
+    const dz = o.prazo ? ` title="Prazo ${fmt(o.prazo)}"` : "";
+    const pz = o.sp==="Vencida" ? `<span class="badge b-bad"${dz}>Vencida há ${nf(o.atraso)} d</span>` : o.sp==="A vencer" ? `<span class="badge b-warn"${dz}>Vence em ${nf(-o.atraso)} d</span>` : `<span class="badge ${SPB[o.sp]}"${dz}>${o.sp}</span>`;
+    const spl = o.splits==null ? "n/d" : nf(o.splits), spM = o.splits==null ? "Splits n/d" : `${nf(o.splits)} split${o.splits===1?"":"s"}`, srv = o.serv&&o.serv.length ? svTxt(o) : "n/d";
     const nv=novaEmp(o);
     return `<tr class="r${sel.has(id(o))?" marc":""}${recente(o,30)?" rec":""}${nv?" nova":""}" data-os="${esc(id(o))}"><td class="c-ck"><input type="checkbox" class="ck" aria-label="Selecionar O.S. ${esc(o.os)}" ${sel.has(id(o))?"checked":""}></td><td class="c-num"><b>${esc(o.os)}</b>${nv?' <span class="badge b-nova" title="Ninguém da empresa abriu esta O.S. ainda">Nova</span>':""}</td><td class="c-emp">${EMPN[o.emp]||esc(o.emp)}</td>
     <td class="c-esc"><div class="esc">${esc(tc(o.escola))}</div><div class="mun">${esc(tc(o.mun||"Município não informado"))}</div></td>
-    <td class="c-prio"><span class="badge ${PRB[o.prio]||"b-gray"}">${esc(o.prio||"n/d")}</span></td><td class="c-cri">${fmt(o.criada)}</td><td class="c-prz">${fmt(o.prazo)}</td><td class="c-sp">${pz}</td><td class="c-st"><span class="badge ${STB[o.status]}">${esc(UI.rotStatus(o.status))}</span>${o.revisao?`<div><span class="badge b-rev">Em revisão</span></div>`:""}${UI.emAtend(o)?`<div>${UI.seloAtend(o,REF)}</div>`:""}${recente(o,7*1440)?`<div class="movt" title="${esc(ACAO_TXT(o.movimentacao)+(o.movimentada_por?" por "+o.movimentada_por:""))}">${recente(o,30)?'<span class="badge b-novo">Novo</span> ':""}${esc(quando(o.movimentada_em))}</div>`:""}</td></tr>`}).join("")
+    <td class="c-prio"><span class="badge ${PRB[o.prio]||"b-gray"}">${esc(o.prio||"n/d")}</span></td><td class="c-spl">${spl}</td><td class="c-srv"><span class="spl-m">${spM} · </span>${esc(srv)}</td><td class="c-sp">${pz}</td><td class="c-st"><span class="badge ${STB[o.status]}">${esc(UI.rotStatus(o.status))}</span>${o.revisao?`<div><span class="badge b-rev">Em revisão</span></div>`:""}${UI.emAtend(o)?`<div>${UI.seloAtend(o,REF)}</div>`:""}${recente(o,7*1440)?`<div class="movt" title="${esc(ACAO_TXT(o.movimentacao)+(o.movimentada_por?" por "+o.movimentada_por:""))}">${recente(o,30)?'<span class="badge b-novo">Novo</span> ':""}${esc(quando(o.movimentada_em))}</div>`:""}</td></tr>`}).join("")
     : `<tr><td colspan="9" class="empty">Nenhuma O.S. encontrada.</td></tr>`;
   $("tb").tBodies[0].querySelectorAll("tr.r").forEach(tr=>{
     const ck=tr.querySelector(".ck");
