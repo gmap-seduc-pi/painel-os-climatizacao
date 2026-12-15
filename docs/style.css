@@ -428,13 +428,14 @@ input[readonly]{background:var(--bg);color:var(--muted)}
   /* fila: cartão compacto por O.S. */
   #tb,#tb tbody{display:block}
   #tb thead{display:none}
-  #tb tr.r{display:grid;box-sizing:border-box;width:100%;grid-template-columns:30px auto auto minmax(0,1fr);grid-template-areas:"ck num num st" "ck esc esc esc" "ck emp emp emp" "ck prio sp prz";gap:4px 8px;align-items:center;
+  #tb tr.r{display:grid;box-sizing:border-box;width:100%;grid-template-columns:30px auto auto minmax(0,1fr);grid-template-areas:"ck num num st" "ck esc esc esc" "ck emp emp emp" "ck prio sp sp" "ck srv srv srv";gap:4px 8px;align-items:center;
     background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 8px;padding:10px 12px}
   #tb tr.r td{border:0;padding:0;background:none!important;min-width:0}
   #tb .c-ck{grid-area:ck;align-self:start}#tb .c-num{grid-area:num;font-size:15px}#tb .c-st{grid-area:st;justify-self:end;text-align:right}
   #tb .c-esc{grid-area:esc}#tb .c-emp{grid-area:emp;font-size:12px;color:var(--muted)}#tb .c-prio{grid-area:prio}#tb .c-sp{grid-area:sp}
-  #tb .c-prz{grid-area:prz;justify-self:end;font-size:12px;color:var(--muted);white-space:nowrap}#tb .c-prz::before{content:"Prazo "}
-  #tb .c-cri{display:none}
+  #tb .c-srv{grid-area:srv;max-width:none;font-size:12px;color:var(--muted)}
+  #tb .c-srv .spl-m{display:inline}
+  #tb .c-spl{display:none}
   #tb tr.r.marc{border-color:var(--brand2);background:#F3F8FE}
   #tb tr:not(.r) td{display:block}
   .pager{flex-wrap:wrap;justify-content:center}
@@ -850,3 +851,8 @@ table.avlt{width:100%}table.avlt td,table.avlt th{padding:7px 10px;font-size:13p
 .ufnota{margin-top:12px}
 @media (max-width:700px){ .ufi .dl{grid-template-columns:1fr;gap:2px} .ufi .dl>div:nth-child(odd){color:var(--muted);font-size:12px;margin-top:6px} .ubar .mun{margin-left:0;width:100%} .utab .uchev{display:none} }
 .ubad{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}.ubad .badge{font-size:11px}
+
+/* 2.27: fila com Splits e Serviços (no celular viram uma linha só: "3 splits · Preventiva") */
+.spl-m{display:none}
+#tb .c-spl{text-align:center;white-space:nowrap}
+#tb .c-srv{max-width:220px}

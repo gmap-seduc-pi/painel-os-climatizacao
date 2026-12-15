@@ -1,0 +1,12 @@
+{
+  "name": "painel-os-testes",
+  "private": true,
+  "description": "Testes e gerador da demonstração do Painel de O.S. (não vai para o site)",
+  "scripts": {},
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "chart.js": "^4.4.1",
+    "playwright-core": "1.66.0",
+    "xlsx": "^0.18.5"
+  }
+}
