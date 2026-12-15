@@ -4,6 +4,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.28.0] - 2026-12-15
+
+Só o site muda (sem migração).
+
+### Alterado
+- **Corrigir atendimento com itens pela data digitada.** O campo "Itens do contrato executados" passa a seguir a data informada no formulário (antes usava a data antiga da O.S.). Assim, uma O.S. importada da planilha como "Atendida" **sem data** recebe a data e os serviços e peças pelo botão "Corrigir atendimento", e os itens entram no faturamento com o preço vigente nessa data. Sem data, o campo pede a data primeiro; numa data sem contrato, avisa que os itens não se aplicam; ao trocar de período do contrato, pede para escolher os itens de novo.
+- Na correção para uma data sem contrato, os itens declarados antes deixam de valer.
+
+### Corrigido
+- Histórico da correção de atendimento sem ponto duplo quando o motivo termina com ponto.
+
+### Testes
+- Novo `testes/e2e/atendimento_sem_data.js` (16 verificações). A semente da demo passa a ter O.S. "Atendida" sem data, como na importação real, e faixas de potência no formato real ("9.000 a 12.000").
+
 ## [2.27.0] - 2026-12-14
 
 Só o site muda (sem migração).

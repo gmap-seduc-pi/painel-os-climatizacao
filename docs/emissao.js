@@ -756,14 +756,31 @@ window.iniciarEmissao = function (P) {
       const corr = a === "corrigir";
       // itens do contrato vigente na data do atendimento (exigidos a partir da data configurada); na correção, só se ainda não conferidos
       const atuais = corr ? MED.itensOS(o) : [];
-      const dataIt = corr ? o.atend : REF;
-      const campoIt = atuais.some(r => r.c) ? null : MED.campoItens(o, dataIt, atuais.map(r => ({ item_id: r.x.item_id, quantidade: r.x.quantidade })), MED.exige(o.emp, dataIt));
-      if (campoIt) campoIt.data = dataIt;
+      // 2.28: os itens seguem a data digitada no formulário (antes, a data antiga da O.S.). Assim, uma O.S. importada
+      // como "Atendida" sem data também recebe a data e os itens pelo "Corrigir atendimento".
+      const conferidos = atuais.some(r => r.c);
+      const dataIni = corr ? (o.atend || "") : REF;
+      let itIn = null, itCt = null;
+      const desenharItens = (el, data) => {
+        const ct = data ? MED.contratoNa(o.emp, data) : null, mesmo = itIn && ct && itCt && ct.id === itCt.id;
+        const sel = mesmo ? itIn.ler(el.querySelector(".itdin")).filter(r => r.item_id) : (itCt ? [] : atuais.map(r => ({ item_id: r.x.item_id, quantidade: r.x.quantidade })));
+        if (mesmo) { itIn.data = data; return; }
+        const aviso = itIn && !ct ? '<div class="faixa info">Não há contrato vigente na data escolhida: os itens não se aplicam.</div>' : itIn && ct ? '<div class="faixa warn">A data mudou de período do contrato: escolha de novo os itens (os preços são os desse período).</div>' : "";
+        itCt = ct; itIn = ct ? MED.campoItens(o, data, sel, MED.exige(o.emp, data)) : null;
+        if (itIn) itIn.data = data;
+        el.innerHTML = itIn ? `${aviso}<div class="itdin">${itIn.html}</div><small>${esc(itIn.dica)}</small>`
+          : aviso || `<div class="mun">${data ? "Não há contrato vigente nesta data: os itens não se aplicam." : "Informe a data do atendimento para escolher os itens do contrato."}</div>`;
+        if (itIn) itIn.ligar(el.querySelector(".itdin"));
+      };
+      const campoIt = conferidos || !MED.temContrato(o.emp) ? null : { id: "itens", tipo: "custom", rot: "Itens do contrato executados", html: '<div class="itbox"></div>',
+        ligar(el) { desenharItens(el.querySelector(".itbox"), dataIni); },
+        ler(el) { return itIn ? itIn.ler(el.querySelector(".itdin")) : []; } };
       const itensMudaram = L => JSON.stringify(L.map(r => [r.item_id, r.quantidade]).sort()) !== JSON.stringify(atuais.map(r => [r.x.item_id, r.x.quantidade]).sort());
       return dialogo({ titulo: corr ? `Corrigir o atendimento da O.S. ${o.os}` : `Registrar atendimento da O.S. ${o.os}`,
         texto: corr ? "A correção fica registrada no histórico, com o valor anterior e o novo." : `Prazo: ${fmt(o.prazo)}. Se o atendimento for depois do prazo, a justificativa é obrigatória.`,
         botao: corr ? "Salvar correção" : "Registrar atendimento",
-        campos: [{ id: "data", rot: "Data do atendimento", tipo: "date", obrig: true, valor: corr ? o.atend : REF, maxData: REF },
+        campos: [{ id: "data", rot: "Data do atendimento", tipo: "date", obrig: true, valor: dataIni, maxData: REF,
+            aoMudar: v => { const b = document.querySelector("#dc_itens .itbox"); if (b && v.data) desenharItens(b, v.data); } },
           { id: "just", rot: "Justificativa", tipo: "textarea", valor: corr ? o.just : "", dica: "Obrigatória se o atendimento for depois do prazo." },
           { id: "pend", rot: "Pendências ou problemas encontrados", tipo: "textarea", valor: corr ? o.pend : "", dica: "Ex.: aparelho sem conserto, falta de ponto elétrico." },
           { id: "pdf", rot: corr ? "Substituir a O.S. assinada (opcional)" : exigePdf(o) ? "O.S. assinada" : "O.S. assinada (opcional)", tipo: "anexo", obrig: !corr && exigePdf(o),
@@ -773,17 +790,19 @@ window.iniciarEmissao = function (P) {
         enviar: async v => {
           if (v.data > REF) return "A data do atendimento não pode ser futura.";
           let itens = null;
-          if (campoIt) {
-            if (MED.contratoNa(o.emp, v.data) !== MED.contratoNa(o.emp, campoIt.data)) return "A data escolhida cai em outro período do contrato: feche e registre de novo para ver os itens desse período.";
+          if (campoIt && itIn) {
+            if (itIn.data !== v.data) return "Confira os itens: a data do atendimento foi alterada.";
             const e = MED.validarItens(v.itens); if (e) return e;
             if (v.itens.length && !(await MED.confirmaDif(o, v.itens))) return false;
             if (!v.itens.length && MED.exige(o.emp, v.data)) return `Informe os itens do contrato executados (exigidos nos atendimentos a partir de ${fmt(MED.medDesde())}).`;
-            itens = corr ? (itensMudaram(v.itens) ? v.itens : null) : (v.itens.length ? v.itens : null);
+            itens = corr ? (itensMudaram(v.itens) || o.atend !== v.data ? v.itens : null) : (v.itens.length ? v.itens : null);
           }
+          // correção para uma data sem contrato: os itens declarados antes deixam de valer
+          if (corr && campoIt && !itIn && atuais.length && o.atend !== v.data) itens = [];
           if (o.prazo && v.data > o.prazo && (v.just || "").length < 10) return "Atendimento depois do prazo: escreva a justificativa (mínimo de 10 caracteres).";
           let pdf = null, caminho = null;
           if (v.pdf) { const s = await subirAnexo(o, v.pdf); if (s.erro) return s.erro; pdf = s.nome; caminho = s.caminho; }
-          const r = await rpc("os_atendimento", { p_id: o.id, p_dados: { data: v.data, justificativa: v.just, pendencias: v.pend, pdf_nome: pdf, pdf_caminho: caminho, motivo_correcao: v.motivo || null, itens } });
+          const r = await rpc("os_atendimento", { p_id: o.id, p_dados: { data: v.data, justificativa: v.just, pendencias: v.pend, pdf_nome: pdf, pdf_caminho: caminho, motivo_correcao: v.motivo ? v.motivo.trim().replace(/[\s.]+$/, "") : null, itens } });
           return ok(corr ? "Atendimento corrigido." : `Atendimento da O.S. ${o.os} registrado.`)(r);
         } });
     }
