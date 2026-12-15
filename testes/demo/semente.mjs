@@ -68,7 +68,7 @@ export function gerarSemente(hoje, total = 360) {
     const c = k + 1;
     sql.push(`insert into public.contratos (id, empresa, numero, processo_sei, documento_sei, ativo) values (${c}, ${q(e.nome)}, ${q(`00${c}/2026`)}, ${q(`00000.00000${c}/2026-00`)}, ${q(`10000${c}`)}, true);`);
     sql.push(`insert into public.contrato_periodos (id, contrato_id, inicio, fim, instrumento, documento_sei) values (${c}, ${c}, ${q(somaDias(hoje, -330))}, ${q(somaDias(hoje, 35))}, 'Contrato', ${q(`10000${c}`)});`);
-    [["Serviço", 1, "Manutenção preventiva", "Até 12.000 BTU", 180], ["Serviço", 2, "Manutenção corretiva", "Até 12.000 BTU", 260], ["Serviço", 3, "Instalação", "Até 24.000 BTU", 450], ["Peça", 1, "Capacitor", "Universal", 95]].forEach(([g, it, tipo, faixa, valor], j) => {
+    [["Serviço", 1, "Manutenção preventiva", "9.000 a 12.000", 180], ["Serviço", 2, "Manutenção corretiva", "9.000 a 12.000", 260], ["Serviço", 3, "Instalação", "18.000 a 24.000", 450], ["Peça", 1, "Capacitor", "9.000 a 12.000", 95]].forEach(([g, it, tipo, faixa, valor], j) => {
       const id = c * 10 + j + 1;
       sql.push(`insert into public.contrato_itens (id, contrato_id, grupo, item, tipo, faixa, unidade, ativo) values (${id}, ${c}, ${q(g)}, ${it}, ${q(tipo)}, ${q(faixa)}, 'Unidade', true);`);
       sql.push(`insert into public.item_precos (item_id, desde, valor, documento_sei) values (${id}, ${q(somaDias(hoje, -330))}, ${valor + c * 5}, ${q(`10000${c}`)});`);
@@ -89,6 +89,8 @@ export function gerarSemente(hoje, total = 360) {
     let status = "Emitida", atend = null, motivo = null, standby = null, emat = null;
     const x = r();
     if (idade > 25 ? x < 0.72 : x < 0.25) { status = "Atendida"; atend = somaDias(criada, Math.min(idade, Math.floor(r() * (DIAS[prio] * 1.8)) + 1)); }
+    // como na importação real: algumas O.S. vieram da planilha "Atendida" sem data de atendimento
+    if (status === "Atendida" && idade > 60 && r() < 0.06) atend = null;
     else if (x < 0.8) { status = "Cancelada"; motivo = pega(["Demanda já estava atendida", "Demanda duplicada", "Erro no preenchimento"]); }
     else if (x < 0.84) { status = "Stand by"; standby = "Escola em reforma; aguardando liberação do ambiente."; }
     else if (idade <= 2 && r() < 0.4) status = "Aguardando aprovação";
@@ -101,7 +103,7 @@ export function gerarSemente(hoje, total = 360) {
       [id, q(numero), q(numero), q(emp), q(status), q(prio), q(criada), status === "Aguardando aprovação" ? "null" : q(prazo), q(atend), q(splits), q(serv.join(", ")), q(e.nome), q(e.nome), q(e.id), q(e.inep),
        q(e.gre), q(e.mun), q(e.zona), q("Rua Exemplo, " + e.id.slice(1)), q(origem === "sei" ? `00000.${String(100000 + id)}/${a}-00` : null), q(origem), q(origem === "redmine" ? String(50000 + id) : null),
        q(motivo), q(standby), standby ? q("empresa") : "null", legado, q((atend || criada) + "T13:00:00Z"), q("Carlos Mendes"), q(criada + "T12:00:00Z"),
-       status === "Aguardando aprovação" ? "null" : q("Ana Ribeiro"), status === "Aguardando aprovação" ? "null" : q(criada + "T12:30:00Z"), q(atend ? "João Pereira" : null),
+       status === "Aguardando aprovação" ? "null" : q("Ana Ribeiro"), status === "Aguardando aprovação" ? "null" : q(criada + "T12:30:00Z"), q(status === "Atendida" && atend ? "João Pereira" : null),
        emat ? q(somaDias(hoje, -1) + "T14:00:00Z") : "null", q(emat), emat ? q("João Pereira") : "null", idade > 3 ? q(criada + "T18:00:00Z") : "null"].join(", ") + ");");
     sql.push(`insert into public.os_eventos (os_id, quando, quem_nome, perfil, acao, detalhe) values (${id}, ${q(criada + "T12:30:00Z")}, 'Ana Ribeiro', 'gmap', 'emitiu', ${q("Prazo " + prazo.split("-").reverse().join("/"))});`);
     if (atend) sql.push(`insert into public.os_eventos (os_id, quando, quem_nome, perfil, acao, detalhe) values (${id}, ${q(atend + "T16:00:00Z")}, 'João Pereira', 'empresa', 'registrou atendimento', ${q("Atendida em " + atend.split("-").reverse().join("/"))});`);

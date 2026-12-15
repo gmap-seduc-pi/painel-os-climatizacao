@@ -50,6 +50,7 @@ demo busca na internet são servidas da pasta `node_modules`, então os testes r
 | `banco/permissoes.mjs` | Quem lê o quê (RLS) por perfil; escrita direta bloqueada; funções restritas; fluxo da O.S. (ciência, em atendimento, atendimento, cancelar e desfazer); aprovação de acesso; notificações |
 | `e2e/fumaca.js` | A demo abre, cada perfil entra e vê a fila, sem erros no console |
 | `e2e/fila.js` | Fila de O.S.: colunas, valores conferidos com o banco, ordenação, celular (360 px) |
+| `e2e/atendimento_sem_data.js` | O.S. "Atendida" sem data: a empresa informa data e itens pelo Corrigir atendimento; itens seguem a data digitada; regressão do registrar atendimento |
 | `e2e/ambiente_restrito.js` | A demo abre em visualizadores restritos (sem IndexedDB e com rede intermediada), como a pré-visualização do app do Claude |
 
 Regra: **toda mudança no site ou no banco vem com o teste correspondente nesta pasta, no mesmo PR.**
