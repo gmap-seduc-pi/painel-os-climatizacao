@@ -462,7 +462,7 @@ window.iniciarEmissao = function (P) {
       && ["Emitida", "Stand by", "Aguardando aprovação"].includes(o.status) && (!F.o || o.id !== F.o.id));
     if (!abertas.length) { $("nDup").innerHTML = ""; return; }
     const mesmas = abertas.filter(o => !serv.length || o.serv.some(s => serv.includes(s)));
-    $("nDup").innerHTML = `<div class="faixa ${mesmas.length ? "warn" : ""}"><b>${abertas.length} O.S. em aberto nesta entidade${mesmas.length && serv.length ? `, ${mesmas.length} com o mesmo tipo de serviço` : ""}.</b> Confira antes de emitir para evitar duplicidade:
+    $("nDup").innerHTML = `<div class="faixa ${mesmas.length ? "warn" : ""}"><b>${abertas.length} O.S. em aberto nesta entidade${mesmas.length && serv.length ? `, ${mesmas.length} com o mesmo tipo de serviço` : ""}.</b> Confira antes de emitir para evitar duplicidade${mesmas.length && serv.length ? " (ao enviar, o sistema vai pedir para confirmar que é outra demanda)" : ""}:
       <ul>${abertas.slice(0, 5).map(o => `<li>${esc(o.os)} · ${esc(EMPN[o.emp] || o.emp)} · ${esc(UI.rotStatus(o.status))} · ${esc(o.serv.map(s => SERVN[s] || s).join(", "))}${o.criada ? " · emitida em " + fmt(o.criada) : ""}</li>`).join("")}</ul></div>`;
   }
   // confere tudo de uma vez e devolve a lista do que falta, com o campo a destacar
@@ -501,10 +501,14 @@ window.iniciarEmissao = function (P) {
     if (modo === "editar" && ($("nMotivo").value.trim().length < 5)) f.push(["Motivo da edição", $("nMotivo")]);
     return f;
   }
-  async function enviarForm() {
+  async function enviarForm(declaracao) {
+    if (!declaracao || !declaracao.motivo) declaracao = null;   // chamado pelo clique: o argumento é o evento
     const { modo, o: alvo, pend } = F;   // guarda o modo: o recarregamento não pode trocar o formulário no meio do envio
     const d = coletar(), falta = conferir(d, modo);
     if (falta.length) return UI.alerta({ titulo: modo === "editar" ? "Faltam informações para salvar" : "Faltam informações para enviar a O.S.", itens: falta.map(x => x[0]), campos: falta.map(x => x[1]) });
+    // 2.29: O.S. parecida em aberto na mesma escola (mesmo serviço): declarar por que é outra demanda
+    if (!declaracao) { const pars = parecidasPara(d, alvo); if (pars) return perguntarDistinta(d, pars, modo, decl => enviarForm(decl)); }
+    if (declaracao) d.distinta = declaracao;
     const motivo = $("nMotivo") ? $("nMotivo").value.trim() : "";
     $("nEnv").disabled = true;
     const r = modo === "editar" ? await rpc("os_editar", { p_id: alvo.id, p_dados: d, p_obs: motivo })
@@ -512,6 +516,8 @@ window.iniciarEmissao = function (P) {
       : modo === "importar" ? await rpc("os_importar_planilha", { p_pendencia: pend.id, p_dados: d })
       : await rpc("os_solicitar", { p_dados: d });
     if ($("nEnv")) $("nEnv").disabled = false;
+    if (r.erro && /^DEMANDA_DISTINTA:/.test(r.erro)) { await P.recarregar();
+      return UI.alerta({ titulo: "Confira as O.S. parecidas", itens: r.erro.replace(/^DEMANDA_DISTINTA:\s*/, "") + " Clique de novo em enviar para ver a lista atualizada." }); }
     if (r.erro) return UI.alerta({ titulo: "Não foi possível enviar", itens: r.erro });
     F.sujo = false;
     if (modo === "nova") { rascunho = null; guardarRasc(); }
@@ -520,6 +526,61 @@ window.iniciarEmissao = function (P) {
     else if (modo === "importar") { aviso(`O.S. ${r.data.numero} importada da planilha${r.data.numero_mudou ? " com número novo" : ""}${r.data.emitida ? " e emitida." : ". Agora vai para a aprovação."}`, "ok"); P.setView("planilha"); }
     else if (r.data && r.data.emitida) { aviso(`O.S. nº ${r.data.numero} emitida. A empresa foi avisada por e-mail.`, "ok"); P.setView("fila"); P.openDet(r.data.id); }
     else { aviso(`O.S. nº ${r.data ? r.data.numero : ""} enviada para aprovação da gerência.`, "ok"); P.setView("aprov"); }
+  }
+  // ---------- demanda distinta (2.29, migração 022): mesmas regras do banco ----------
+  const ABERTAS_D = ["Emitida", "Stand by", "Aguardando aprovação"];
+  const MOTIVOS_D = ["Ambientes diferentes", "Nova demanda no mesmo ambiente", "Complemento de O.S. anterior", "Outro"];
+  const nomeAmb = a => a.ambiente === "Outro" && a.outro ? "Outro: " + a.outro : a.ambiente;
+  const ambs = L => (L || []).map(a => ({ ambiente: nomeAmb(a), ident: a.ident || "" })).filter(a => a.ambiente);
+  // sem ambientes de um dos lados, não dá para afirmar que são diferentes
+  function sobrepoe(A, B) {
+    if (!A.length || !B.length) return true;
+    const n = t => String(t || "").trim().toLowerCase();
+    return A.some(x => B.some(y => n(x.ambiente) === n(y.ambiente) && (!n(x.ident) || !n(y.ident) || n(x.ident) === n(y.ident))));
+  }
+  function parecidasPara(d, alvo) {
+    const servs = d.servicos || [], vistos = new Set(), idAlvo = alvo ? String(alvo.id) : null;
+    const L = P.todos().concat(P.solic()).filter(o => { const k = String(o.id); if (vistos.has(k)) return false; vistos.add(k);
+      return k !== idAlvo && o.entidade_id === d.entidade_id && ABERTAS_D.includes(o.status) && o.serv.some(s => servs.includes(s)); });
+    if (!L.length) return null;
+    // edição sem mudar a escola e sem serviço novo: não pergunta de novo
+    if (alvo && alvo.entidade_id === d.entidade_id && servs.every(s => alvo.serv.includes(s))) {
+      const ja = alvo.distinta && alvo.distinta.os_ids ? alvo.distinta.os_ids.map(Number) : null;
+      if (!ja || L.every(o => ja.includes(+o.id))) return null;
+    }
+    return L.sort((x, y) => +x.id - +y.id);
+  }
+  function perguntarDistinta(d, pars, modo, seguir) {
+    const nova = ambs(d.ambientes), algumaSob = pars.some(o => sobrepoe(nova, ambs(o.ambientes)));
+    const ambTxt = L => L.length ? L.map(a => esc(a.ambiente) + (a.ident ? " · " + esc(a.ident) : "")).join("; ") : "<i>não informados</i>";
+    const linhas = pars.map(o => { const sob = sobrepoe(nova, ambs(o.ambientes)), semAmb = !nova.length || !ambs(o.ambientes).length;
+      return `<li class="dsl"><div><b>${esc(o.os)}</b> · ${esc(EMPN[o.emp] || o.emp)} · ${esc(UI.rotStatus(o.status))}${o.criada ? " · emitida em " + fmt(o.criada) : ""}</div>
+        <div class="mun">Serviços: ${esc(o.serv.map(s => SERVN[s] || s).join(", "))}</div>
+        <div class="mun">Ambientes: ${ambTxt(ambs(o.ambientes))} <span class="badge ${sob ? "b-warn" : "b-ok"}">${semAmb ? "sem como comparar" : sob ? "ambiente em comum" : "ambientes diferentes"}</span></div></li>`; }).join("");
+    const acao = modo === "editar" ? "Salvar" : GMAP && modo !== "reenviar" ? "Emitir" : "Enviar";
+    dialogo({ titulo: pars.length === 1 ? "Já existe uma O.S. parecida em aberto" : `Já existem ${pars.length} O.S. parecidas em aberto`, botao: `É outra demanda: ${acao.toLowerCase()}`,
+      texto: `Nesta escola há O.S. em aberto com o mesmo serviço. Se for a <b>mesma demanda</b>, clique em <b>Voltar</b> e não emita.
+        <ul class="dsls">${linhas}</ul><div class="mun">Ambientes desta O.S.: ${ambTxt(nova)}</div>`,
+      campos: [{ id: "motivo", rot: "Por que é outra demanda?", tipo: "select", obrig: true, valor: algumaSob ? "" : "Ambientes diferentes",
+          opcoes: MOTIVOS_D.map(m => ({ v: m, t: m === "Ambientes diferentes" && algumaSob ? m + " (explique: há ambiente em comum ou sem como comparar)" : m })) },
+        { id: "texto", rot: "Explicação", tipo: "textarea", linhas: 3, max: 500,
+          dica: algumaSob ? "Obrigatória para \"Outro\" e para \"Ambientes diferentes\" quando há ambiente em comum. Fica no histórico da O.S." : "Obrigatória para \"Outro\". Fica no histórico da O.S." }],
+      enviar: async v => {
+        if (!v.motivo) return "Escolha por que esta O.S. é outra demanda.";
+        const txt = (v.texto || "").trim();
+        if ((v.motivo === "Outro" || (v.motivo === "Ambientes diferentes" && algumaSob)) && txt.length < 10) return "Explique por que esta O.S. é outra demanda (mínimo de 10 caracteres).";
+        setTimeout(() => seguir({ motivo: v.motivo, texto: txt || null, os_ids: pars.map(o => +o.id) }), 0);
+        return null;
+      } });
+  }
+  // bloco no detalhe da O.S. (todos os perfis); só cita as O.S. que a pessoa pode ver
+  function blocoDistinta(o) {
+    const D = o.distinta; if (!D || !D.motivo) return "";
+    const ids = (D.os_ids || []).map(Number), vis = P.todos().concat(P.solic()).filter(x => ids.includes(+x.id));
+    const nums = [...new Set(vis.map(x => x.os))], outras = ids.length - new Set(vis.map(x => +x.id)).size;
+    return `<div class="faixa info dst"><b>Outra demanda, declarada na emissão:</b> ${esc(D.motivo)}${D.texto ? ` (${esc(D.texto)})` : ""}.
+      ${nums.length ? `Em relação à${nums.length > 1 ? "s" : ""} O.S. ${nums.map(esc).join(", ")}` : "Em relação a outra O.S."}${outras > 0 && nums.length ? ` e mais ${outras} de outra empresa` : ""}.
+      ${D.ambientes_distintos ? "Ambientes diferentes conferidos pelo sistema." : ""} <span class="mun">Por ${esc(D.por_nome || "")}${D.em ? " em " + fmt(String(D.em).slice(0, 10)) : ""}.</span></div>`;
   }
   // ao sair da aba com o formulário preenchido: manter rascunho, descartar ou continuar
   async function sairDaNova() {
@@ -555,6 +616,7 @@ window.iniciarEmissao = function (P) {
       ${o.obs ? `<div class="soltx">${esc(o.obs)}</div>` : ""}
       ${o.fora_area ? `<div class="faixa warn"><b>Justificativa da empresa fora da área:</b> ${esc(o.fora_just || "")}</div>` : ""}
       ${dup.length ? `<div class="faixa warn"><b>Atenção:</b> já há ${dup.length} O.S. em aberto nesta escola com o mesmo serviço (${dup.slice(0, 3).map(x => esc(x.os) + " · " + esc(EMPN[x.emp] || x.emp)).join("; ")}).</div>` : ""}
+      ${o.distinta ? blocoDistinta(o) : ""}
       ${o.status !== "Aguardando aprovação" && o.devolucao_obs ? `<div class="faixa ${o.status === "Devolvida" ? "bad" : ""}"><b>${o.status === "Devolvida" ? "O que corrigir" : "Motivo da recusa"}:</b> ${esc(o.devolucao_obs)}</div>` : ""}
       <div class="solb">${acoes || ""}<button class="btn" data-a="ver">Detalhes e histórico</button></div></div>`;
   }
@@ -683,6 +745,7 @@ window.iniciarEmissao = function (P) {
   // ---------- detalhe da O.S.: faixas, ações e histórico ----------
   function faixaDetalhe(o) {
     const f = [];
+    if (o.distinta) f.push(blocoDistinta(o));
     if (o.status === "Aguardando aprovação") f.push(`<div class="faixa warn"><b>Aguardando aprovação da gerência.</b> Solicitada por ${esc(o.solicitado_nome || "")} ${ha(o.solicitado_em)}. Ainda sem número e sem prazo.</div>`);
     if (o.status === "Devolvida") f.push(`<div class="faixa bad"><b>Devolvida para correção:</b> ${esc(o.devolucao_obs || "")}</div>`);
     if (o.status === "Recusada") f.push(`<div class="faixa"><b>Recusada:</b> ${esc(o.devolucao_obs || "")}</div>`);
@@ -1202,7 +1265,9 @@ window.iniciarEmissao = function (P) {
   }
   function cancelarDuplicada(o, outra) {
     if (!o || !outra) return;
-    return cancelarComo(o, /duplicad/i, `Duplicada da O.S. ${outra.os} (${EMPN[outra.emp] || outra.emp}, criada em ${fmt(outra.criada)})`, `Duplicada da O.S. ${esc(outra.os)}, que continua em aberto.`);
+    const decl = [o, outra].find(x => x.distinta && (x.distinta.os_ids || []).map(Number).includes(+(x === o ? outra : o).id));
+    return cancelarComo(o, /duplicad/i, `Duplicada da O.S. ${outra.os} (${EMPN[outra.emp] || outra.emp}, criada em ${fmt(outra.criada)})`, `Duplicada da O.S. ${esc(outra.os)}, que continua em aberto.`
+      + (decl ? ` <b>Atenção:</b> na emissão da ${esc(decl.os)} foi declarado que é outra demanda (${esc(decl.distinta.motivo)}${decl.distinta.texto ? ": " + esc(decl.distinta.texto) : ""}).` : ""));
   }
-  return { dialogo, cancelarDuplicada, cancelarJaAtendida, renderPlanilha, renderModelo, podeSair, faixaHoje, contarAprov, renderNova, renderAprov, renderEmpresas, faixaDetalhe, botoesDetalhe, ligarDetalhe, historico, audEntidades };
+  return { dialogo, blocoDistinta, cancelarDuplicada, cancelarJaAtendida, renderPlanilha, renderModelo, podeSair, faixaHoje, contarAprov, renderNova, renderAprov, renderEmpresas, faixaDetalhe, botoesDetalhe, ligarDetalhe, historico, audEntidades };
 };

@@ -99,6 +99,49 @@ await permite(G.rpc("aviso_enviar", { p_titulo: "Aviso de teste", p_texto: "Só 
 const mA = (await EA.rpc("avisos_meus")).data || [], mC = (await EC.rpc("avisos_meus")).data || [];
 ok(mA.some(a => a.titulo === "Aviso de teste") && !mC.some(a => a.titulo === "Aviso de teste"), "só a empresa escolhida recebe a notificação");
 
+// ---------- demanda distinta (022): O.S. parecida com outra em aberto ----------
+{
+  const mod = (await db.query("select motivos, ambientes from public.os_modelo where id = 1")).rows[0];
+  const alvo = (await db.query("select id, numero, entidade_id, descricao, empresa, ambientes from public.os where status = 'Emitida' order by id limit 1")).rows[0];
+  const serv = alvo.descricao.split(",")[0].trim();
+  const pars = async ent => (await db.query("select id from public.os where entidade_id = $1 and status in ('Emitida','Stand by','Aguardando aprovação') and descricao ilike '%' || $2 || '%' order by id", [ent, serv])).rows.map(x => +x.id);
+  const amb0 = alvo.ambientes[0];
+  const dados = (ent, emp, amb, distinta) => Object.assign({ entidade_id: ent, empresa: emp, prioridade: "Normal", solicitado: [{ servico: serv, faixa: "9.000 a 12.000", qtd: 1 }], servicos: [serv], splits: 1,
+    observacoes: "", origem: "sei", origem_num: "00000.000001/2026-00", fora_just: "", motivos: [mod.motivos[0].texto], motivo_outro: "", ambientes: [amb],
+    resp_nome: "Diretora Teste", resp_contato: "(86) 99999-0000", respostas: {} }, distinta ? { distinta } : {});
+  const ids = await pars(alvo.entidade_id);
+  const mesmoAmb = { ambiente: amb0.ambiente, outro: "", ident: amb0.ident, splits: 1 }, outroAmb = { ambiente: amb0.ambiente, outro: "", ident: "Sala 99", splits: 1 };
+  let x = await G.rpc("os_solicitar", { p_dados: dados(alvo.entidade_id, alvo.empresa, outroAmb) });
+  ok(x.error && /^DEMANDA_DISTINTA: Já existe/.test(x.error.message), "emitir O.S. parecida sem declarar é recusado", x.error && x.error.message);
+  x = await G.rpc("os_solicitar", { p_dados: dados(alvo.entidade_id, alvo.empresa, outroAmb, { motivo: "Ambientes diferentes", os_ids: ids.slice(1) }) });
+  ok(ids.length === 1 ? !!x.error : x.error && /Surgiu outra/.test(x.error.message), "declaração que não cita todas as parecidas é recusada", x.error && x.error.message);
+  x = await G.rpc("os_solicitar", { p_dados: dados(alvo.entidade_id, alvo.empresa, outroAmb, { motivo: "Outro", texto: "curto", os_ids: ids }) });
+  ok(x.error && /mínimo de 10/.test(x.error.message), "'Outro' exige explicação");
+  x = await G.rpc("os_solicitar", { p_dados: dados(alvo.entidade_id, alvo.empresa, mesmoAmb, { motivo: "Ambientes diferentes", os_ids: ids }) });
+  ok(x.error && /ambientes informados coincidem/.test(x.error.message), "'Ambientes diferentes' com o mesmo ambiente exige explicação", x.error && x.error.message);
+  x = await G.rpc("os_solicitar", { p_dados: dados(alvo.entidade_id, alvo.empresa, outroAmb, { motivo: "Motivo inventado", os_ids: ids }) });
+  ok(x.error && /Escolha por que/.test(x.error.message), "motivo fora da lista é recusado");
+  x = await G.rpc("os_solicitar", { p_dados: dados(alvo.entidade_id, alvo.empresa, outroAmb, { motivo: "Ambientes diferentes", os_ids: ids }) });
+  ok(!x.error && x.data && x.data.emitida, "com a declaração (ambientes diferentes de fato), a gerência emite", x.error && x.error.message);
+  const nova = x.data ? (await db.query("select distinta, numero from public.os where id = $1", [x.data.id])).rows[0] : {};
+  ok(nova.distinta && nova.distinta.motivo === "Ambientes diferentes" && nova.distinta.ambientes_distintos === true && JSON.stringify(nova.distinta.os_ids.map(Number)) === JSON.stringify(ids) && nova.distinta.por_nome === "Ana Ribeiro",
+    "declaração gravada na O.S. (motivo, O.S. citadas, ambientes distintos, quem)", nova.distinta);
+  const evd = x.data ? (await db.query("select detalhe, interno from public.os_eventos where os_id = $1 and acao = 'declarou demanda distinta'", [x.data.id])).rows : [];
+  ok(evd.length === 1 && evd[0].detalhe.includes(alvo.numero), "histórico registra a declaração", evd);
+  // a O.S. nova agora também é "parecida": a próxima precisa citar as duas
+  x = await T.rpc("os_solicitar", { p_dados: dados(alvo.entidade_id, alvo.empresa, outroAmb, { motivo: "Nova demanda no mesmo ambiente", os_ids: ids }) });
+  ok(x.error && /Surgiu outra/.test(x.error.message), "técnico: a O.S. emitida há pouco também precisa ser citada", x.error && x.error.message);
+  x = await T.rpc("os_solicitar", { p_dados: dados(alvo.entidade_id, alvo.empresa, outroAmb, { motivo: "Nova demanda no mesmo ambiente", texto: "Quebrou de novo após a visita.", os_ids: await pars(alvo.entidade_id) }) });
+  ok(!x.error, "técnico solicita citando todas as parecidas", x.error && x.error.message);
+  // escola sem O.S. parecida: nada muda
+  const livre = (await db.query("select e.id, (select nome from public.empresas where e.gre = any(gres) limit 1) emp from public.entidades e where not exists (select 1 from public.os o where o.entidade_id = e.id and o.status in ('Emitida','Stand by','Aguardando aprovação')) order by e.id limit 1")).rows[0];
+  x = await G.rpc("os_solicitar", { p_dados: dados(livre.id, livre.emp, outroAmb) });
+  ok(!x.error && (await db.query("select distinta from public.os where id = $1", [x.data.id])).rows[0].distinta === null, "escola sem O.S. parecida: emite sem perguntar", x.error && x.error.message);
+  // edição sem mudar escola nem serviços: não pede de novo
+  const ed = await G.rpc("os_editar", { p_id: alvo.id, p_dados: dados(alvo.entidade_id, alvo.empresa, mesmoAmb), p_obs: "Ajuste de prioridade no teste." });
+  ok(!ed.error, "editar O.S. sem mudar escola nem serviços não pede declaração", ed.error && ed.error.message);
+}
+
 console.log(r.join("\n"));
 console.log(`\n== banco (permissões e fluxo): ${r.length - falhas} OK, ${falhas} falha(s)`);
 process.exitCode = falhas ? 1 : 0;
