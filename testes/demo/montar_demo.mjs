@@ -46,6 +46,7 @@ const CSS_DEMO = `
 .demo-faixa select,.demo-faixa button{font:inherit;border-radius:6px;border:0;padding:4px 6px}
 .demo-faixa button{background:#F28C00;color:#fff;cursor:pointer}
 @media print{.demo-faixa{display:none}}
+body:has(.dlg.on) .demo-faixa,body:has(.alr.on) .demo-faixa,body:has(#alr.on) .demo-faixa{display:none}
 @media (max-width:700px){.demo-faixa{padding:4px 6px;gap:4px;font-size:11px;max-width:calc(100vw - 16px)}.demo-faixa span{display:none}.demo-faixa select{max-width:130px;font-size:11px}.demo-faixa button{font-size:11px}}
 `;
 

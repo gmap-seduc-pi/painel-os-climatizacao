@@ -856,3 +856,8 @@ table.avlt{width:100%}table.avlt td,table.avlt th{padding:7px 10px;font-size:13p
 .spl-m{display:none}
 #tb .c-spl{text-align:center;white-space:nowrap}
 #tb .c-srv{max-width:220px}
+
+/* 2.29: demanda distinta */
+.dsls{margin:10px 0 6px;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.dsl{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.dsl .badge{margin-left:4px}

@@ -4,6 +4,23 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Não publicado]
 
+## [2.29.0] - 2026-12-18
+
+**Tem migração: `supabase/migrations/022_demanda_distinta.sql`** (rodar no Supabase antes de publicar o site).
+
+### Adicionado
+- **Demanda distinta.** Ao emitir, solicitar, reenviar ou editar uma O.S. quando já há O.S. em aberto (Emitida, Stand by ou Aguardando aprovação) na mesma escola com pelo menos um serviço igual, o sistema mostra as O.S. parecidas, compara os ambientes e pede para declarar por que é outra demanda: "Ambientes diferentes", "Nova demanda no mesmo ambiente", "Complemento de O.S. anterior" ou "Outro". Se for a mesma demanda, basta voltar e não emitir.
+- "Ambientes diferentes" só vale sem explicação quando os ambientes informados não coincidem com os das O.S. parecidas; "Outro" sempre exige explicação.
+- A declaração fica gravada na O.S. e no histórico (interno da GMAP) e aparece no detalhe da O.S. para todos os perfis (a empresa só vê o número das O.S. que ela mesma pode ver), na aprovação e na Auditoria ("Possível duplicidade em aberto" marca o par como declarado e o leva para o fim da lista). Ao cancelar como duplicada, o sistema avisa que houve declaração.
+- O banco também confere: recusa a gravação sem declaração e quando surge outra O.S. parecida entre abrir a tela e gravar (duas pessoas emitindo ao mesmo tempo). Na edição, só pergunta de novo se a escola mudar ou entrar serviço novo.
+- Não vai para o PDF.
+
+### Banco (022)
+- Nova coluna `os.distinta` (vazia nas O.S. existentes). `_validar_os` e `_aplicar_os` viram envelopes das funções originais, renomeadas para `_validar_os_base` e `_aplicar_os_base`. Pode rodar de novo.
+
+### Testes
+- `testes/banco/permissoes.mjs` ganha 12 verificações da regra no banco; novo `testes/e2e/demanda_distinta.js` (16). A semente da demo passa a ter ambientes nas O.S.
+
 ## [2.28.0] - 2026-12-15
 
 Só o site muda (sem migração).

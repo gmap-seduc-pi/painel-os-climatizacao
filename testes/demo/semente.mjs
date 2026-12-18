@@ -109,6 +109,8 @@ export function gerarSemente(hoje, total = 360) {
     if (atend) sql.push(`insert into public.os_eventos (os_id, quando, quem_nome, perfil, acao, detalhe) values (${id}, ${q(atend + "T16:00:00Z")}, 'João Pereira', 'empresa', 'registrou atendimento', ${q("Atendida em " + atend.split("-").reverse().join("/"))});`);
   }
   sql.push("select setval(pg_get_serial_sequence('public.os','id'), (select max(id) from public.os));");
+  // ambientes fictícios (lista do modelo), para a comparação de ambientes entre O.S. parecidas
+  sql.push("update public.os o set ambientes = jsonb_build_array(jsonb_build_object('ambiente', (select x->>'texto' from public.os_modelo m, jsonb_array_elements(m.ambientes) x where m.id = 1 order by x->>'texto' limit 1 offset (o.id % 3)), 'ident', 'Sala ' || (o.id % 6 + 1), 'splits', coalesce(o.splits, 1))) where o.id > 0;");
   // os eventos acima atualizam "movimentada_em" para agora; volta à data real de cada O.S.
   sql.push("update public.os set movimentada_em = (coalesce(atendida_em, criada_em)::timestamp + interval '13 hours') at time zone 'UTC' where id > 0;");
   void ano;

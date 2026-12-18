@@ -280,7 +280,9 @@ function paresDup(L){ const vistos=new Set(), out=[];
   L.forEach(o=>{ if(!OPEN.includes(o.status)||!o.inep) return;
     (byInep[o.inep]||[]).forEach(a=>{ if(a===o||!OPEN.includes(a.status)) return; const comum=a.serv.filter(t=>o.serv.includes(t)); if(!comum.length) return;
       const [x,y]=+o.id<+a.id?[o,a]:[a,o], k=x.id+"-"+y.id; if(vistos.has(k)) return; vistos.add(k);
-      out.push({o:x,par:y,ev:`Serviço em comum: ${comum.map(t=>SERVN[t]||t).join(", ")}`,sig:`${+x.id},${+y.id}|${[...comum].sort().join(",")}`}); }); });
+      const dec=[x,y].find(z=>z.distinta&&(z.distinta.os_ids||[]).map(Number).includes(+(z===x?y:x).id));
+      out.push({o:x,par:y,ev:`Serviço em comum: ${comum.map(t=>SERVN[t]||t).join(", ")}`+(dec?` · Declarada outra demanda na emissão da ${dec.os}: ${dec.distinta.motivo}${dec.distinta.texto?" ("+dec.distinta.texto+")":""}`:""),dec:!!dec,sig:`${+x.id},${+y.id}|${[...comum].sort().join(",")}`}); }); });
+  out.sort((a,b)=>(a.dec?1:0)-(b.dec?1:0));   // os declarados como outra demanda vão para o fim da lista
   return out; }
 const CHECKS = [
   {id:"prov",c:"r",t:"Provável backlog artificial",x:"Em aberto, mas a escola teve atendimento posterior que cobre o serviço e a quantidade",
